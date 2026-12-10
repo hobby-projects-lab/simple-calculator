@@ -17,17 +17,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -35,9 +43,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat.getString
 import hpl.apps.android.math.R
+import kotlinx.coroutines.awaitCancellation
 
 
-const val DISABLED_ALPHA = 0.38f
+const val DISABLED_ALPHA = 0.5f
 
 fun copyToClipboard(context: Context, text: String) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -45,6 +54,25 @@ fun copyToClipboard(context: Context, text: String) {
     clipboard.setPrimaryClip(clip)
 
     Toast.makeText(context, getString(context, R.string.copied), Toast.LENGTH_SHORT).show()
+}
+
+@Composable
+fun InputFieldWrapper(
+    cursorBlinking: Boolean,
+    content: @Composable (FocusRequester, TextFieldState)-> Unit
+){
+    CompositionLocalProvider(LocalCursorBlinkEnabled provides cursorBlinking){
+        InterceptPlatformTextInput(
+            interceptor = { _, _ ->
+                awaitCancellation()
+            }
+        ) {
+            val focusRequester = remember { FocusRequester() }
+            val textFieldState = rememberTextFieldState()
+            LaunchedEffect(Unit) { focusRequester.requestFocus() }
+            content(focusRequester, textFieldState)
+        }
+    }
 }
 
 @Composable

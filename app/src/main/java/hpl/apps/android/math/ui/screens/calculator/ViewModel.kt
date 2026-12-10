@@ -2,7 +2,6 @@ package hpl.apps.android.math.ui.screens.calculator
 
 import android.content.Context
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.core.content.ContextCompat.getString
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -17,21 +16,17 @@ import hpl.apps.android.math.ui.GetData
 import hpl.apps.android.math.ui.components.button.MathButtonClass
 import hpl.apps.android.math.ui.components.button.TextButtonClass
 import hpl.apps.android.math.ui.components.button.VectorButtonClass
+import hpl.apps.android.math.utils.CalculationData
+import hpl.apps.android.math.utils.Settings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-data class InputState(
-    val expression: String,
-    val cursorPosition: Int,
-    val expressionChanged: Boolean,
-    val preview: String,
-    val previewChanged: Boolean
-)
+import kotlin.math.min
 
 class CalculatorKeyPadSwitch{
     val num = 0
@@ -45,45 +40,110 @@ class CalculatorKeyPadSwitch{
     fun switchOther(){ controller.intValue = other }
 }
 
+data class CalculatorLocalizerData(
+    val expressionChanged: Boolean,
+    val previewChanged: Boolean
+)
+
 class CalculatorViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val defaultDispatcher: CoroutineDispatcher
 ): ViewModel(){
-    val inputState = MutableStateFlow(
-        InputState(
-            "",
-            0,
-            false,
-                "",
-            false
-        )
-    )
-
-    val degreeMode = mutableStateOf(false)
-
     val keyPadSwitch = CalculatorKeyPadSwitch()
 
-    val historySize = mutableIntStateOf(0)
-    val history = mutableListOf<HistoryItem>()
+    private val _settings = MutableStateFlow(GetData.emptySettings)
+    val settings = _settings.asStateFlow()
+    private fun setSettings(value: Settings){
+        _settings.value = value
+    }
+
+    private val _localizerData = MutableStateFlow(CalculatorLocalizerData(expressionChanged = true, previewChanged = true))
+    val localizerData = _localizerData.asStateFlow()
+
+    private val _calculationData = MutableStateFlow(GetData.emptyCalculationData)
+    private fun setCalculationData(
+        save: Boolean,
+        expression: String? = null,
+        cursorPosition: Int? = null,
+        preview: String? = null
+    ){
+        _localizerData.value = _localizerData.value.copy(
+            expressionChanged = expression != null,
+            previewChanged = preview != null
+        )
+        _calculationData.value = _calculationData.value.copy(
+            expression = expression?: _calculationData.value.expression,
+            cursorPosition = cursorPosition?: _calculationData.value.cursorPosition,
+            preview = preview?: _calculationData.value.preview
+        )
+        if(save){
+            GetData.setPreference(
+                _calculationData.value,
+                viewModelScope,
+                defaultDispatcher
+            ){
+                userPreferencesRepository.saveCalculationData(
+                    it.copy(
+                        cursorPosition = it.expression.length,
+                        preview = ""
+                    )
+                )
+            }
+        }
+    }
+    val calculationData = _calculationData.asStateFlow()
+
+    private val _degreeMode = MutableStateFlow(false)
+    fun setDegreeMode(value: Boolean) {
+        _degreeMode.value = value
+        GetData.setPreference(
+            value,
+            viewModelScope,
+            defaultDispatcher
+        ){
+            userPreferencesRepository.saveDegreeMode(it)
+        }
+    }
+    val degreeMode = _degreeMode.asStateFlow()
+
+    private val _history = MutableStateFlow(listOf<String>())
+    val history = _history.asStateFlow()
+    private fun initializeHistory(value: List<String>){
+        _history.value = value
+    }
+    private fun addItemToHistory(value: String, isError: Boolean){
+        if(!isError||_settings.value.errorsInHistory){
+            val newHistory = (listOf(value)+_history.value).subList(0, min(_settings.value.maxHistorySize, _history.value.size+1))
+            _history.value = newHistory
+            GetData.setPreference(
+                newHistory,
+                viewModelScope,
+                defaultDispatcher
+            ){
+                userPreferencesRepository.saveHistory(it)
+            }
+        }
+    }
+    fun clearHistory(){
+        val newHistory = listOf<String>()
+        _history.value = newHistory
+        GetData.setPreference(
+            newHistory,
+            viewModelScope,
+            defaultDispatcher
+        ){
+            userPreferencesRepository.saveHistory(it)
+        }
+    }
+
 
     private val evaluate = GetData.expressionHandler()::evaluate
     private val errorMessage = GetData::errorMessage
     private val operators = GetData.operators()
     private val constants = GetData.constants()
+    private val symbols = GetData.symbols()
     private val functions = GetData.functions()
-    private val expressions = GetData.expressions()
-
-    private fun clearAll(){
-        inputState.value = InputState(
-            "",
-            0,
-            true,
-            "",
-            true
-        )
-        history.clear()
-        historySize.intValue = history.size
-    }
+    private val sciNotation = GetData.sciNotation()
 
     private val percent = (TextButtonClass.PERCENT.displayText?: TextButtonClass.PERCENT.text)[0]
     private val mul = (TextButtonClass.MUL.displayText?: TextButtonClass.MUL.text)[0]
@@ -129,6 +189,10 @@ class CalculatorViewModel(
                         append(constants.PI)
                         i++
                     }
+                    c == sciNotation.SCI_NOTATION ->{
+                        append(sciNotation.SCI_NOTATION_VALUE)
+                        i++
+                    }
                     i<l2 &&
                             c == mod0 &&
                             expression[i+1] == mod1 &&
@@ -152,197 +216,166 @@ class CalculatorViewModel(
             }
         }
     }
-    private suspend fun evaluateExpression(processedExpression: String): String? = withContext(defaultDispatcher) {
+    private suspend fun evaluateProcessedExpression(processedExpression: String): String? = withContext(defaultDispatcher) {
             evaluate(
                 processedExpression,
-                userPreferencesRepository.decimalPlaces.first(),
-                degreeMode.value
+                _settings.value.decimalPlaces,
+                _degreeMode.value
             )
         }
+    private suspend fun evaluateExpression(expression: String): String?{
+        return evaluateProcessedExpression(processExpression(expression))
+    }
 
     private val nonValidExpressionEndings = setOf(
         operators.MOD,
         operators.DIV,
         operators.MUL,
         operators.SQRT,
-        expressions.SCI_NOTATION,
+        sciNotation.SCI_NOTATION,
         operators.ADD,
         operators.POW,
         operators.SUB,
-        '(',
-        '['
+        symbols.OPEN_PARENTHESIS,
+        symbols.OPEN_BRACKET
     )
     private val nonValidExpressionBeginnings = setOf(
         operators.MOD,
         operators.DIV,
         operators.MUL,
-        expressions.SCI_NOTATION,
+        sciNotation.SCI_NOTATION,
         operators.POW,
         operators.FACT,
         operators.PERCENT,
-        ')',
-        ']'
+        symbols.CLOSE_PARENTHESIS,
+        symbols.CLOSE_BRACKET
     )
-
     private suspend fun previewResult(expression: String): String?{
         var unnecessary = expression.isEmpty() || expression.matches(GetData.decimalRegex)
         if(unnecessary) return null
         val processedExpression = processExpression(expression)
         unnecessary = processedExpression.first() in nonValidExpressionBeginnings || processedExpression.last() in nonValidExpressionEndings
         if(unnecessary) return null
-        return evaluateExpression(processedExpression)
+        return evaluateProcessedExpression(processedExpression)
     }
 
-    fun setExpression(newExpression: String, context: Context){
-        setLoadingState(
-            expression = newExpression,
-            cursorPosition = newExpression.length,
-            expressionChanged = true,
-            context = context
-        )
-        startNewJob {
-            val preview = previewResult(newExpression)?: ""
-            inputState.value = inputState.value.copy(preview = preview)
+    fun setExpression(context: Context, newExpression: String){
+        startNewJob(
+            context,
+            true,
+            GetData.emptyCalculationData.copy(
+                expression = newExpression,
+                cursorPosition = newExpression.length
+            )
+        ) {
+            previewResult(newExpression)?: ""
         }
     }
 
     fun handleClick(button: MathButtonClass, context: Context){
         when(button){
             TextButtonClass.EQUAL ->{
-                val stateDuringClick = inputState.value
-                if(stateDuringClick.expression.isNotEmpty()){
-                    setLoadingState(
-                        expression = "",
-                        cursorPosition = 0,
-                        expressionChanged = true,
-                        context = context
-                    )
-                    startNewJob {
-                        val result = if(stateDuringClick.preview.isEmpty() || stateDuringClick.preview == getString(context, R.string.computing)){
-                            evaluateExpression(processExpression(stateDuringClick.expression))
-                        }else{stateDuringClick.preview}
-                        if(result != null){
-                            history.add(HistoryItem(historySize.intValue+1, stateDuringClick.expression))
-                            historySize.intValue = history.size
-                            inputState.value = InputState(
-                                result,
-                                result.length,
-                                true,
-                                "",
-                                true
-                            )
-                        }else{
-                            errorMessage(context)
-                            inputState.value = InputState(
-                                stateDuringClick.expression,
-                                stateDuringClick.cursorPosition,
-                                true,
-                                "",
-                                true
-                            )
+                if(_calculationData.value.expression.isNotEmpty()){
+                    val currentCalculationData = _calculationData.value
+                    startNewJob(
+                        context,
+                        false,
+                        GetData.emptyCalculationData
+                    ){
+                        val result = currentCalculationData.preview.ifEmpty {
+                            evaluateExpression(currentCalculationData.expression)
                         }
-
+                        val isError = result == null
+                        if(isError) errorMessage(context)
+                        addItemToHistory(currentCalculationData.expression, isError)
+                        if(isError) currentCalculationData.expression else result
                     }
                 }
             }
             VectorButtonClass.BACKSPACE ->{
-                if(inputState.value.cursorPosition>0) {
-                    val newExpression = inputState.value.expression.removeRange(
-                        inputState.value.cursorPosition - 1..<inputState.value.cursorPosition
+                if(_calculationData.value.cursorPosition>0) {
+                    val newExpression = _calculationData.value.expression.removeRange(
+                        _calculationData.value.cursorPosition - 1..<_calculationData.value.cursorPosition
                     )
-                    val newCursorPosition = inputState.value.cursorPosition-1
-                    setLoadingState(
-                        expression = newExpression,
-                        cursorPosition = newCursorPosition,
-                        expressionChanged = true,
-                        context = context
-                    )
-                    startNewJob {
-                        inputState.value = inputState.value.copy(
-                            preview = previewResult(newExpression)?: ""
+                    val newCursorPosition = _calculationData.value.cursorPosition-1
+                    startNewJob(
+                        context,
+                        true,
+                        _calculationData.value.copy(
+                            expression = newExpression,
+                            cursorPosition = newCursorPosition
                         )
+                    ) {
+                        previewResult(newExpression)?: ""
                     }
                 }
             }
             TextButtonClass.CLEAR ->{
-                cancelJob()
-                inputState.value = InputState(
-                    "",
-                    0,
+                setCalculationData(
                     true,
-                    "",
-                    true
+                    GetData.emptyCalculationData.expression,
+                    GetData.emptyCalculationData.cursorPosition,
+                    GetData.emptyCalculationData.preview
                 )
+                cancelJob()
             }
             TextButtonClass.CURSOR_FORWARD ->{
-                inputState.value = inputState.value.copy(
+                setCalculationData(
+                    false,
                     cursorPosition = maxOf(
                         0,
-                        inputState.value.cursorPosition-1
-                    ),
-                    expressionChanged = false,
-                    previewChanged = false
+                        _calculationData.value.cursorPosition-1
+                    )
                 )
             }
             TextButtonClass.CURSOR_BACK ->{
-                inputState.value = inputState.value.copy(
+                setCalculationData(
+                    false,
                     cursorPosition = minOf(
-                        inputState.value.expression.length,
-                        inputState.value.cursorPosition+1
-                    ),
-                    expressionChanged = false,
-                    previewChanged = false
+                        _calculationData.value.expression.length,
+                        _calculationData.value.cursorPosition+1
+                    )
                 )
             }
             TextButtonClass.QUICK_CURSOR_FORWARD ->{
-                inputState.value = inputState.value.copy(
-                    cursorPosition = 0,
-                    expressionChanged = false,
-                    previewChanged = false
+                setCalculationData(
+                    false,
+                    cursorPosition = 0
                 )
             }
             TextButtonClass.QUICK_CURSOR_BACK ->{
-                inputState.value = inputState.value.copy(
-                    cursorPosition = inputState.value.expression.length,
-                    expressionChanged = false,
-                    previewChanged = false
+                setCalculationData(
+                    false,
+                    cursorPosition = _calculationData.value.expression.length
                 )
             }
             TextButtonClass.DEG ->{
-                degreeMode.value = !degreeMode.value
-                if(inputState.value.expression.isNotEmpty()) {
-                    setLoadingState(
-                        expression = inputState.value.expression,
-                        cursorPosition = inputState.value.cursorPosition,
-                        expressionChanged = false,
-                        context = context
-                    )
-                    startNewJob {
-                        inputState.value = inputState.value.copy(
-                            preview = previewResult(inputState.value.expression)?: ""
-                        )
+                setDegreeMode(!_degreeMode.value)
+                if(_calculationData.value.expression.isNotEmpty()) {
+                    startNewJob(
+                        context,
+                        true,
+                        _calculationData.value
+                    ){
+                        previewResult(_calculationData.value.expression)?: ""
                     }
                 }
             }
             TextButtonClass.RAD ->{
-                degreeMode.value = !degreeMode.value
-                if(inputState.value.expression.isNotEmpty()) {
-                    setLoadingState(
-                        expression = inputState.value.expression,
-                        cursorPosition = inputState.value.cursorPosition,
-                        expressionChanged = false,
-                        context = context
-                    )
-                    startNewJob {
-                        inputState.value = inputState.value.copy(
-                            preview = previewResult(inputState.value.expression)?: ""
-                        )
+                setDegreeMode(!_degreeMode.value)
+                if(_calculationData.value.expression.isNotEmpty()) {
+                    startNewJob(
+                        context,
+                        true,
+                        _calculationData.value
+                    ){
+                        previewResult(_calculationData.value.expression)?: ""
                     }
                 }
             }
             else -> {
                 if(button is TextButtonClass){
-                    val prefix = inputState.value.expression.substring(0, inputState.value.cursorPosition)
+                    val prefix = _calculationData.value.expression.substring(0, _calculationData.value.cursorPosition)
                     val extraString = if(button == TextButtonClass.DECIMAL_POINT && (prefix.isEmpty()||!prefix.last().isDigit())) {
                         (TextButtonClass.ZERO.displayText?:TextButtonClass.ZERO.text)+(button.displayText?:button.text)
                     }else{
@@ -350,51 +383,87 @@ class CalculatorViewModel(
                     }
                     val newExpression = prefix+
                             extraString+
-                            inputState.value.expression.substring(inputState.value.cursorPosition)
-                    setLoadingState(
-                        expression = newExpression,
-                        cursorPosition = inputState.value.cursorPosition+extraString.length,
-                        expressionChanged = true,
-                        context = context
-                    )
-                    startNewJob {
-                        inputState.value = inputState.value.copy(
-                            preview = previewResult(newExpression)?: ""
+                            _calculationData.value.expression.substring(_calculationData.value.cursorPosition)
+                    val newCursorPosition = _calculationData.value.cursorPosition+extraString.length
+                    startNewJob(
+                        context,
+                        true,
+                        _calculationData.value.copy(
+                            expression = newExpression,
+                            cursorPosition = newCursorPosition
                         )
+                    ){
+                        previewResult(newExpression)?: ""
                     }
                 }
             }
         }
     }
 
-    fun handleLongClick(button: MathButtonClass){
-        when(button){
-            TextButtonClass.CLEAR ->{
-                cancelJob()
-                clearAll()
+    fun reset(context: Context){
+        if(initRan){
+            viewModelScope.launch {
+                setSettings(GetData.getSettings(userPreferencesRepository.settings))
+                if(_calculationData.value.expression.isNotEmpty()){
+                    startNewJob(
+                        context,
+                        true,
+                        _calculationData.value
+                    ) {
+                        previewResult(_calculationData.value.expression)?: ""
+                    }
+                }
             }
         }
     }
 
-    private lateinit var job: Job
-    private fun cancelJob(){ if(this@CalculatorViewModel::job.isInitialized) job.cancel() }
-    private fun startNewJob(callBack: suspend ()-> Unit){
-        cancelJob()
-        job = viewModelScope.launch{callBack()}
-    }
-    private fun setLoadingState(
-        expression: String,
-        cursorPosition: Int,
-        expressionChanged: Boolean,
-        context: Context
-    ){
-        inputState.value = InputState(
-            expression,
-            cursorPosition,
-            expressionChanged,
-            getString(context, R.string.computing),
-            true
+    private var job: Job
+    private fun cancelJob(){ job.cancel() }
+    private fun startNewJob(context: Context, isPreview: Boolean,loadingState: CalculationData, callBack: suspend ()-> String){
+        setCalculationData(
+            false,
+            loadingState.expression,
+            loadingState.cursorPosition,
+            getString(context, R.string.computing)
         )
+        cancelJob()
+        job = viewModelScope.launch{
+            val jobResult = callBack()
+            if(isPreview){
+                setCalculationData(
+                    true,
+                    _calculationData.value.expression,
+                    _calculationData.value.cursorPosition,
+                    jobResult
+                )
+            }else{
+                setCalculationData(
+                    true,
+                    jobResult,
+                    jobResult.length,
+                    ""
+                )
+            }
+        }
+    }
+
+    private var initRan = false
+    init {
+        job = viewModelScope.launch {
+            val data = userPreferencesRepository.calculationData.first()
+            setCalculationData(false, data.expression, data.cursorPosition, data.preview)
+            setDegreeMode(userPreferencesRepository.degreeMode.first())
+            initializeHistory(userPreferencesRepository.history.first())
+            setSettings(GetData.getSettings(userPreferencesRepository.settings))
+            if(_calculationData.value.expression.isNotEmpty()){
+                val preview = previewResult(_calculationData.value.expression)?: ""
+                setCalculationData(
+                    true,
+                    preview = preview
+                )
+            }
+            initRan = true
+        }
     }
 
     companion object {

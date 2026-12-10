@@ -34,12 +34,13 @@ import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import coil3.compose.AsyncImage
+import com.composables.icons.materialsymbols.MaterialSymbols
+import com.composables.icons.materialsymbols.outlined.Credit_card_heart
 import hpl.apps.android.math.AppInfo
 import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.screens.about.licences.LicenceDialog
 import hpl.apps.android.math.ui.screens.utils.FlexGrid
 import hpl.apps.android.math.ui.screens.utils.IconItem
-import hpl.apps.android.math.utils.icons.IconCollection
 
 @Composable
 fun AppInfo(
@@ -175,7 +176,7 @@ private enum class DetailsItems(
         AppInfo.BUG_REPORT
     ),
     DONATE(
-        IconCollection.Card.icon.vector,
+        MaterialSymbols.Outlined.Credit_card_heart,
         R.string.donate,
         AppInfo.DONATE
     ),

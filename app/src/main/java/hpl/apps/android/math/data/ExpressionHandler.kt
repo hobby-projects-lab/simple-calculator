@@ -6,14 +6,16 @@ import java.math.BigDecimal
 import java.math.MathContext
 
 object ExpressionHandler {
-    const val INTERNAL_DECIMAL_SEPARATOR = '.'
     private const val ALLOWED_TRAILING_OPERATORS = "${Operator.ADD}"+
             "${Operator.SUB}"+
             "${Operator.MUL}"+
             "${Operator.DIV}"+
             "${Operator.POW}"
 
-    private const val PERCENT1 = "${Operator.PERCENT}1"
+    private const val ZERO_SUB = "0${Operator.SUB}"
+    private const val PERCENT_TIMES = "${Operator.PERCENT}${Operator.MUL}"
+    private const val TIMES_SQRT = "${Operator.MUL}${Operator.SQRT}"
+    private const val ROOT_OF = "${Symbol.CLOSE_PARENTHESIS}${Operator.ROOT}"
     private fun process(expression: String): String{
         var processedExpression = expression
 
@@ -21,19 +23,19 @@ object ExpressionHandler {
             processedExpression = processedExpression.dropLast(1)
         }
 
-        val parenthesesBalance = processedExpression.count{it == '('} - processedExpression.count{it == ')'}
+        val parenthesesBalance = processedExpression.count{it == Symbol.OPEN_PARENTHESIS} - processedExpression.count{it == Symbol.CLOSE_PARENTHESIS}
         if(parenthesesBalance > 0){
-            processedExpression += ")".repeat(parenthesesBalance)
+            processedExpression += "${Symbol.CLOSE_PARENTHESIS}".repeat(parenthesesBalance)
         }else if(parenthesesBalance < 0){
-            processedExpression = "${"(".repeat(-parenthesesBalance)}$processedExpression"
+            processedExpression = "${"${Symbol.OPEN_PARENTHESIS}".repeat(-parenthesesBalance)}$processedExpression"
         }
 
 
         /*
-        - Replacing '[' with '(' and '](' with ',' to change expressions like
+        - Replacing '[' with '(' and '](' with ',' to change sciNotation like
         log[3](9) into log(3,9).
         - Adding 1 as right operand for percent operator
-        if a right operand is not present in order to allow expressions like 1+3%(7-2)
+        if a right operand is not present in order to allow sciNotation like 1+3%(7-2)
         - Replacing the scientific notation symbol with its value
         - Adding () to constants identifiers because they are actually functions
         */
@@ -46,24 +48,40 @@ object ExpressionHandler {
             while (i<processedExpression.length){
                 c = processedExpression[i]
                 when{
-                    c == '[' -> {
-                        append('(')
+                    c == Symbol.OPEN_BRACKET -> {
+                        append(Symbol.OPEN_PARENTHESIS)
                         i++
                     }
-                    c == ']' && (i<l1 && processedExpression[i+1] == '(' )-> {
-                        append(',')
-                        i += 2
+                    c == Symbol.CLOSE_BRACKET-> {
+                        when{
+                            (i<l1 && processedExpression[i+1] == Symbol.OPEN_PARENTHESIS)->{
+                                append(Symbol.FUNC_ARGUMENT_SEPARATOR)
+                                i += 2
+                            }
+                            (i<l1 && processedExpression[i+1] == Operator.SQRT)->{
+                                append(ROOT_OF)
+                                i += 2
+                            }
+                            else->{
+                                append(Symbol.CLOSE_PARENTHESIS)
+                                i++
+                            }
+                        }
                     }
-                    c == Operator.PERCENT && (i == l1 || !processedExpression[i+1].isLetterOrDigit()) -> {
-                        append(PERCENT1)
+                    c == Operator.SUB && (i == 0 || processedExpression[i-1] == Symbol.OPEN_PARENTHESIS || processedExpression[i-1] == Symbol.OPEN_BRACKET || processedExpression[i-1] == Symbol.FUNC_ARGUMENT_SEPARATOR) ->{
+                        append(ZERO_SUB)
                         i++
                     }
-                    c == Expression.SCI_NOTATION ->{
-                        append(Expression.SCI_NOTATION_VALUE)
+                    c == Operator.PERCENT && i<l1 && processedExpression[i+1].isLetterOrDigit() -> {
+                        append(PERCENT_TIMES)
                         i++
                     }
-                    c.isLetter() &&(i == l1 || (!processedExpression[i+1].isLetter()&& processedExpression[i+1] != '(' && processedExpression[i+1] != '[')) ->{
-                        append("${c}()")
+                    c == Operator.SQRT && i>0 && processedExpression[i-1].isLetterOrDigit() -> {
+                        append(TIMES_SQRT)
+                        i++
+                    }
+                    c.isLetter() &&(i == l1 || (!processedExpression[i+1].isLetter()&& processedExpression[i+1] != Symbol.OPEN_PARENTHESIS && processedExpression[i+1] != Symbol.OPEN_BRACKET)) ->{
+                        append("${c}${Symbol.OPEN_PARENTHESIS}${Symbol.CLOSE_PARENTHESIS}")
                         i++
                     }
                     else -> {
@@ -87,10 +105,10 @@ object ExpressionHandler {
     }
 
 
-    suspend fun evaluate(expression: String, precision: Int, degreeMode: Boolean): String?{
+    suspend fun evaluate(expression: String, decimalPlaces: Int, degreeMode: Boolean): String?{
         val processedExpression = process(expression)
         val result = try{
-            compute(precision) {
+            compute(decimalPlaces) {
                 if(degreeMode) {
                     evaluator_degree_mode.eval(processedExpression)
                 }else{
@@ -104,10 +122,10 @@ object ExpressionHandler {
     }
 
 
-    suspend fun convert(numberAsString: String, precision: Int, from: MeasurementUnit, to: MeasurementUnit): String?{
+    suspend fun convert(numberAsString: String, decimalPlaces: Int, from: MeasurementUnit, to: MeasurementUnit): String?{
         val number = processConverterExpression(numberAsString) ?: return null
         val result = try {
-            compute(precision) { to.fromBase(from.toBase(number)) }
+            compute(decimalPlaces) { to.fromBase(from.toBase(number)) }
         }catch (_: Exception){
             null
         }
@@ -116,22 +134,22 @@ object ExpressionHandler {
 
 }
 
-private suspend fun compute(precision: Int, func: ()-> BigDecimal): BigDecimal{
+private suspend fun compute(decimalPlaces: Int, func: ()-> BigDecimal): BigDecimal{
     KevalType.setCoroutineContext(currentCoroutineContext())
 
-    var internalPrecision1 = UserPreferencesRepository.getInternalPrecision()
+    var internalPrecision1 = UserPreferencesRepository.getInternalPrecision(decimalPlaces)
     var internalPrecision2: Int
 
     KevalType.setMathContext(MathContext(internalPrecision1, UserPreferencesRepository.roundingMode))
 
-    var result1 = func().setScale(precision, UserPreferencesRepository.roundingMode)
+    var result1 = func().setScale(decimalPlaces, UserPreferencesRepository.roundingMode)
     var result2: BigDecimal
     while (KevalType.isCoroutineContextActive()){
-        if(internalPrecision1 == UserPreferencesRepository.MAX_INTERNAL_PRECISION) CalculatorException.limitReached()
+        if(UserPreferencesRepository.isMaxInternalPrecision(internalPrecision1)) CalculatorException.limitReached()
         internalPrecision2 = UserPreferencesRepository.increaseInternalPrecision(internalPrecision1)
         KevalType.setMathContext(MathContext(internalPrecision2, UserPreferencesRepository.roundingMode))
 
-        result2 = func().setScale(precision, UserPreferencesRepository.roundingMode)
+        result2 = func().setScale(decimalPlaces, UserPreferencesRepository.roundingMode)
         if(result1 == result2) break
         result1 = result2
         internalPrecision1 = internalPrecision2

@@ -3,7 +3,6 @@ package hpl.apps.android.math.ui.screens.converter.components
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import hpl.apps.android.math.ui.screens.converter.units
 import hpl.apps.android.math.ui.screens.utils.FlexGrid
 import hpl.apps.android.math.ui.screens.utils.IconItem
 import hpl.apps.android.math.utils.Dimension
@@ -24,13 +23,14 @@ private fun DimensionItem(
 
 @Composable
 fun DimensionGrid(
+    dimensions: Collection<Dimension>,
     setDestination: (Dimension)-> Unit,
     modifier: Modifier = Modifier
 ){
     FlexGrid(modifier = modifier) {
-        units.keys.forEach { dimensionItem ->
+        dimensions.forEach { dimension ->
             DimensionItem(
-                dimensionItem,
+                dimension,
                 onClick = { setDestination(it) }
             )
         }

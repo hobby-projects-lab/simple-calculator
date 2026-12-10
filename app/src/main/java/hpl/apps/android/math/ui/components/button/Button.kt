@@ -1,6 +1,5 @@
 package hpl.apps.android.math.ui.components.button
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -24,9 +23,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
-import kotlinx.coroutines.delay
 import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.theme.CalculatorTypography
+import kotlinx.coroutines.delay
 import kotlin.time.Duration.Companion.milliseconds
 
 
@@ -41,17 +40,21 @@ fun OptionButton(
     Box(
         modifier = modifier
             .clip(MaterialTheme.shapes.medium)
-            .background(color = MaterialTheme.colorScheme.primary)
+            .border(
+                width = dimensionResource(R.dimen.calculator_option_button_border_width),
+                color = MaterialTheme.colorScheme.primary,
+                shape = MaterialTheme.shapes.medium
+            )
+            .clickable{ onClick(button) }
             .padding(
                 vertical = dimensionResource(R.dimen.calculator_option_button_vert_padding),
                 horizontal = dimensionResource(R.dimen.calculator_option_button_horiz_padding)
             )
-            .clickable{ onClick(button) }
     ){
         Text(
             text = localizedText ?: button.buttonText ?: button.text,
             style = textStyle,
-            color = MaterialTheme.colorScheme.onPrimary,
+            color = MaterialTheme.colorScheme.primary,
         )
     }
 }

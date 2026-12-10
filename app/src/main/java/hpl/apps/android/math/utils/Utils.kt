@@ -12,22 +12,37 @@ interface MeasurementUnit {
     val toBase: (BigDecimal) -> BigDecimal
 }
 
-interface Dimension {
-    val id: Int
-    val icon: ImageVector
-}
+data class Dimension (
+    val id: Int,
+    val icon: ImageVector,
+    val units: Map<Int, MeasurementUnit>,
+    val baseUnits: Pair<MeasurementUnit, MeasurementUnit>
+)
 
-const val baseUnitIndex = "BASE"
-const val baseUnit2Index = "BASE2"
+data class CalculationData(
+    val expression: String,
+    val cursorPosition: Int,
+    val preview: String
+)
+
+data class ConversionData(
+    val dimension: Dimension,
+    val expression: String,
+    val cursorPosition: Int,
+    val selectedUnit1: MeasurementUnit,
+    val selectedUnit2: MeasurementUnit,
+    val result: String
+)
+
+data class Settings(
+    val cursorBlinking: Boolean,
+    val decimalPlaces: Int,
+    val maxHistorySize: Int,
+    val errorsInHistory: Boolean
+)
 
 
 private const val TAG = "AppLog"
-fun oops(message: String?){
-    if(BuildConfig.DEBUG){
-        Log.d(TAG, message?: "Oops")
-    }
-    throw Exception(message)
-}
 fun log(message: String?){
     if(BuildConfig.DEBUG){
         Log.d(TAG, message?: "Oops")

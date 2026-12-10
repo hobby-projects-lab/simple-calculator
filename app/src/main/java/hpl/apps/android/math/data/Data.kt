@@ -12,6 +12,16 @@ import java.math.BigDecimal
 import java.math.MathContext
 import kotlin.coroutines.CoroutineContext
 
+
+object Symbol{
+    const val OPEN_PARENTHESIS = '('
+    const val CLOSE_PARENTHESIS = ')'
+    const val OPEN_BRACKET = '['
+    const val CLOSE_BRACKET = ']'
+    const val FUNC_ARGUMENT_SEPARATOR = ','
+    const val DECIMAL_POINT = '.'
+}
+
 object Operator{
     const val ADD = '+'
     const val SUB = '-'
@@ -22,9 +32,16 @@ object Operator{
     const val FACT = '!'
     const val PERCENT = '#'
     const val SQRT = '@'
+    const val ROOT = '$'
+}
+object OperatorPrecedence{
+    const val ADD = 2
+    const val MUL = 3
+    const val POW = 4
+    const val HIGHEST = 5
 }
 
-object Expression{
+object SciNotation{
     const val SCI_NOTATION = 'E'
     const val SCI_NOTATION_VALUE = "${Operator.MUL}10${Operator.POW}"
 }
@@ -50,7 +67,6 @@ object MathFunction{// USE ONLY LETTERS FOR FUNCTIONS NAMES
     const val ARCTANH = "arctanh"
 
     const val ABS = "abs"
-    const val ROOT = "root"
 }
 
 
@@ -171,60 +187,26 @@ object KevalType: KevalNumber<BigDecimal> {
 
 }
 val evaluator = Keval.create(KevalType){
-
     unaryOperator {
         symbol = Operator.ADD
         isPrefix = true
         implementation = {a-> KevalType.identity(a) }
     }
-
-    binaryOperator {
-        symbol = Operator.ADD
-        precedence = 2
-        isLeftAssociative = true
-        implementation = {a, b -> KevalType.add(a, b) }
-    }
-
     unaryOperator {
         symbol = Operator.SUB
         isPrefix = true
         implementation = {a-> KevalType.multiply(a, KevalType.NEG_ONE)}
     }
-
-    binaryOperator {
-        symbol = Operator.SUB
-        precedence = 2
-        isLeftAssociative = true
-        implementation = {a, b -> KevalType.subtract(a, b) }
-    }
-
-    binaryOperator {
-        symbol = Operator.DIV
-        precedence = 3
-        isLeftAssociative = true
-        implementation = {a, b -> KevalType.divide(a, b) }
-    }
-
     unaryOperator {
         symbol = Operator.FACT
         isPrefix = false
         implementation = {a-> KevalType.factorial(a) }
     }
-
-    binaryOperator {
-        symbol = Operator.MOD
-        precedence = 3
-        isLeftAssociative = true
-        implementation = {a, b -> KevalType.modulus(a, b) }
-    }
-
-    binaryOperator {
+    unaryOperator {
         symbol = Operator.PERCENT
-        precedence = 3
-        isLeftAssociative = true
-        implementation = { a, b -> KevalType.divide(KevalType.multiply(a, b), KevalType.HUNDRED) }
+        isPrefix = false
+        implementation = { a -> KevalType.divide(a, KevalType.HUNDRED) }
     }
-
     unaryOperator {
         symbol = Operator.SQRT
         isPrefix = true
@@ -232,17 +214,40 @@ val evaluator = Keval.create(KevalType){
     }
 
     binaryOperator {
-        symbol = Operator.SQRT
-        precedence = 3
-        isLeftAssociative = false
-        implementation = { a, b -> KevalType.multiply(a, KevalType.sqrt(b)) }
+        symbol = Operator.ADD
+        precedence = OperatorPrecedence.ADD
+        isLeftAssociative = true
+        implementation = {a, b -> KevalType.add(a, b) }
     }
-
+    binaryOperator {
+        symbol = Operator.SUB
+        precedence = OperatorPrecedence.ADD
+        isLeftAssociative = true
+        implementation = {a, b -> KevalType.subtract(a, b) }
+    }
+    binaryOperator {
+        symbol = Operator.DIV
+        precedence = OperatorPrecedence.MUL
+        isLeftAssociative = true
+        implementation = {a, b -> KevalType.divide(a, b) }
+    }
+    binaryOperator {
+        symbol = Operator.MOD
+        precedence = OperatorPrecedence.MUL
+        isLeftAssociative = true
+        implementation = {a, b -> KevalType.modulus(a, b) }
+    }
     binaryOperator {
         symbol = Operator.POW
-        precedence = 4
+        precedence = OperatorPrecedence.POW
         isLeftAssociative = false
         implementation = {a, b -> KevalType.power(a, b) }
+    }
+    binaryOperator {
+        symbol = Operator.ROOT
+        precedence = OperatorPrecedence.HIGHEST
+        isLeftAssociative = false
+        implementation = { a, b -> KevalType.power(b, KevalType.divide(KevalType.ONE, a)) }
     }
 
     function {
@@ -250,91 +255,76 @@ val evaluator = Keval.create(KevalType){
         arity = 1
         implementation = { args -> KevalType.ln(args[0]) }
     }
-
     function {
         name = MathFunction.LOG
         arity = 1
         implementation = { args -> KevalType.log10(args[0]) }
     }
-
     function {
         name = MathFunction.LOG_X
         arity = 2
         implementation = { args-> KevalType.log(args[0], args[1]) }
     }
-
     function {
         name = MathFunction.COS
         arity = 1
         implementation = { args -> KevalType.cos(args[0]) }
     }
-
     function {
         name = MathFunction.SIN
         arity = 1
         implementation = { args -> KevalType.sin(args[0]) }
     }
-
     function {
         name = MathFunction.TAN
         arity = 1
         implementation = { args -> KevalType.tan(args[0]) }
     }
-
     function {
         name = MathFunction.ARCCOS
         arity = 1
         implementation = { args -> KevalType.acos(args[0]) }
     }
-
     function {
         name = MathFunction.ARCSIN
         arity = 1
         implementation = { args -> KevalType.asin(args[0]) }
     }
-
     function {
         name = MathFunction.ARCTAN
         arity = 1
         implementation = { args -> KevalType.atan(args[0]) }
     }
-
     function {
         name = MathFunction.COSH
         arity = 1
         implementation = { args -> KevalType.cosh(args[0]) }
     }
-
     function {
         name = MathFunction.SINH
         arity = 1
         implementation = { args -> KevalType.sinh(args[0]) }
     }
-
     function {
         name = MathFunction.TANH
         arity = 1
         implementation = { args -> KevalType.tanh(args[0]) }
     }
-
     function {
         name = MathFunction.ARCCOSH
         arity = 1
         implementation = { args -> KevalType.acosh(args[0]) }
     }
-
     function {
         name = MathFunction.ARCSINH
         arity = 1
         implementation = { args -> KevalType.asinh(args[0]) }
     }
-
     function {
         name = MathFunction.ARCTANH
         arity = 1
         implementation = { args -> KevalType.atanh(args[0]) }
     }
-
     function {
         name = MathFunction.ABS
         arity = 1
@@ -342,21 +332,13 @@ val evaluator = Keval.create(KevalType){
     }
 
     function {
-        name = MathFunction.ROOT
-        arity = 2
-        implementation = { args -> KevalType.power(args[1], KevalType.divide(KevalType.ONE, args[0])) }
-    }
-
-    function {
         name = Constant.PI
         implementation = { KevalType.pi() }
     }
-
     function {
         name = Constant.E
         implementation = { KevalType.e() }
     }
-
 }
 
 val evaluator_degree_mode = evaluator

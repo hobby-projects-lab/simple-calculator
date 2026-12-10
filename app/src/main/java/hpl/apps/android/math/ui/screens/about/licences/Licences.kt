@@ -12,7 +12,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,14 +30,9 @@ import com.mikepenz.aboutlibraries.ui.compose.util.strippedLicenseContent
 import com.mikepenz.aboutlibraries.ui.compose.variant.LibraryActionKind
 import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.screens.about.AboutDestinations
-import hpl.apps.android.math.ui.screens.utils.FlexGrid
-import hpl.apps.android.math.ui.screens.utils.IconItem
-import hpl.apps.android.math.utils.icons.IconCollection
-import hpl.apps.android.math.utils.icons.collection.IconClass
 
 
 private enum class LicencesDestinations(val screenName: String, @StringRes val id: Int) {
-    ICONS(AboutDestinations.ICONS.screenName, R.string.icons),
     FONTS(AboutDestinations.FONTS.screenName, R.string.fonts),
     LIBRARIES(AboutDestinations.LIBRARIES.screenName, R.string.libraries)
 }
@@ -65,16 +59,6 @@ fun Licences(
                 )
         )
         when(screenName){
-            AboutDestinations.ICONS.screenName -> {
-                IconsLicences(
-                    openLink = { openLink(it) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = dimensionResource(R.dimen.licence_screen_horiz_padding))
-                        .weight(1f)
-                )
-            }
-
             AboutDestinations.FONTS.screenName -> {
                 val fonts by produceLibraries(R.raw.fonts_info)
                 LibsLicencesList(
@@ -176,45 +160,3 @@ private fun LibsLicencesList(
     }
 }
 
-
-@Composable
-private fun IconsLicences(
-    openLink: (String) -> Unit,
-    modifier: Modifier = Modifier
-){
-    var currentIcon: IconClass? by remember { mutableStateOf(null) }
-    FlexGrid(modifier = modifier) {
-        IconCollection.entries.forEach {
-            IconItem(
-                icon = it.icon.vector,
-                onClick = { currentIcon = it.icon },
-                label = it.icon.id
-            )
-        }
-    }
-
-    currentIcon?.let {icon->
-        LicenceDialog(
-            id = icon.id,
-            licenceText = icon.licenceText,
-            onDismissRequest = { currentIcon = null }
-        ){onDismiss->
-            Row(
-                horizontalArrangement = Arrangement.SpaceAround,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = dimensionResource(R.dimen.licence_dialog_vert_padding))
-            ) {
-                OutlinedButton(
-                    onClick = {
-                        openLink(icon.link)
-                    }
-                ) {
-                    Text(text = stringResource(R.string.website))
-                }
-                Button(onClick = onDismiss) { Text(text = stringResource(R.string.ok)) }
-            }
-        }
-    }
-}

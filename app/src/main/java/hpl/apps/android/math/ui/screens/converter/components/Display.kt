@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
@@ -27,52 +28,51 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import hpl.apps.android.math.R
-import hpl.apps.android.math.ui.screens.converter.ConverterDisplayState
 import hpl.apps.android.math.ui.screens.converter.ConverterLocalizer
-import hpl.apps.android.math.ui.screens.converter.units
+import hpl.apps.android.math.ui.screens.converter.ConverterViewModel
+import hpl.apps.android.math.ui.screens.utils.InputFieldWrapper
 import hpl.apps.android.math.ui.screens.utils.copyToClipboard
 import hpl.apps.android.math.ui.theme.CalculatorShapes
 import hpl.apps.android.math.ui.theme.CalculatorTypography
 import hpl.apps.android.math.utils.Dimension
 import hpl.apps.android.math.utils.MeasurementUnit
-import kotlinx.coroutines.awaitCancellation
 
 @Composable
 fun ConverterDisplay(
-    dimension: Dimension,
-    state: ConverterDisplayState,
+    viewModel: ConverterViewModel,
     localizer: ConverterLocalizer,
     setUnit1: (MeasurementUnit)->Unit,
     setUnit2: (MeasurementUnit)-> Unit,
     swap: ()-> Unit,
     modifier: Modifier = Modifier
 ){
+    val state by viewModel.conversionData.collectAsState()
+    val localizerData by viewModel.localizerData.collectAsState()
+    val settings by viewModel.settings.collectAsState()
+
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ) {
         Text(
-            text = stringResource(dimension.id),
+            text = stringResource(state.dimension.id),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
@@ -89,8 +89,6 @@ fun ConverterDisplay(
         ) {
             val localContext = LocalContext.current
 
-            val focusRequester = remember { FocusRequester() }
-
             Column(modifier = Modifier.fillMaxSize()) {
                 Column(
                     verticalArrangement = Arrangement.SpaceAround,
@@ -106,7 +104,7 @@ fun ConverterDisplay(
                     UnitsList(
                         selectedUnitId = state.selectedUnit1.id,
                         setUnit = { setUnit1(it) },
-                        dimension = dimension
+                        dimension = state.dimension
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -114,42 +112,24 @@ fun ConverterDisplay(
                             .fillMaxWidth()
                             .padding(vertical = dimensionResource(R.dimen.converter_input_field_padding))
                     ) {
-                        InterceptPlatformTextInput(
-                            interceptor = { _, _ ->
-                                awaitCancellation()
-                            }
-                        ) {
-                            val expression = if (!state.expressionChanged) {
-                                localizer.cachedLocalizedExpression.ifEmpty {
-                                    val localizedExpression = localizer.localizeExpression(
-                                        state.expression
-                                    )
-                                    localizer.cachedLocalizedExpression = localizedExpression
-                                    localizedExpression
-                                }
-                            } else {
-                                val localizedExpression = localizer.localizeExpression(
-                                    state.expression
-                                )
-                                localizer.cachedLocalizedExpression = localizedExpression
-                                localizedExpression
-                            }
-
-                            LaunchedEffect(Unit) { focusRequester.requestFocus() }
-                            BasicTextField(
-                                value = TextFieldValue(
-                                    expression,
-                                    TextRange(
+                        InputFieldWrapper(settings.cursorBlinking) {focusRequester, textFieldState ->
+                            val expression = localizer.getLocalizedExpression(state.expression, localizerData.expressionChanged)
+                            LaunchedEffect(state.cursorPosition, state.expression) {
+                                textFieldState.edit{
+                                    replace(0, length, expression)
+                                    selection = TextRange(
                                         localizer.findCursorPositionInLocalizedExpression(
                                             expression,
                                             state.expression.length,
                                             state.cursorPosition
                                         )
                                     )
-                                ),
-                                textStyle = CalculatorTypography.inputSmall.copy(color = MaterialTheme.colorScheme.onSurface),
-                                singleLine = true,
-                                onValueChange = {},
+                                }
+                            }
+                            BasicTextField(
+                                state = textFieldState,
+                                textStyle = CalculatorTypography.input.copy(color = MaterialTheme.colorScheme.onSurface),
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
                                 modifier = Modifier
                                     .weight(1f)
@@ -183,7 +163,7 @@ fun ConverterDisplay(
                     UnitsList(
                         selectedUnitId = state.selectedUnit2.id,
                         setUnit = { setUnit2(it) },
-                        dimension = dimension
+                        dimension = state.dimension
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -191,23 +171,23 @@ fun ConverterDisplay(
                             .fillMaxWidth()
                             .padding(vertical = dimensionResource(R.dimen.converter_input_field_padding))
                     ) {
-                        val expression = localizer.localizeExpression(state.result)
+                        val result = localizer.getLocalizedResult(state.result, localizerData.resultChanged)
                         Icon(
                             Icons.Default.ContentCopy,
                             contentDescription = stringResource(R.string.copy_text),
                             modifier = Modifier
                                 .clip(MaterialTheme.shapes.small)
                                 .clickable {
-                                    copyToClipboard(localContext, expression)
+                                    copyToClipboard(localContext, result)
                                 }
                                 .padding(dimensionResource(R.dimen.icon_padding))
                         )
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
                         Text(
-                            text = expression,
+                            text = result,
                             style = CalculatorTypography.inputSmall,
                             maxLines = 1,
-                            overflow = TextOverflow.StartEllipsis,
+                            overflow = TextOverflow.MiddleEllipsis,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
@@ -273,7 +253,7 @@ private fun UnitsList(
             expanded = expanded,
             onDismissRequest = { expanded = false }
         ) {
-            units[dimension]?.forEach { (_, unit) ->
+            dimension.units.values.forEach { unit ->
                 DropdownMenuItem(
                     text = { Text(text = "${stringResource(unit.id)} (${unit.symbol})") },
                     onClick = {

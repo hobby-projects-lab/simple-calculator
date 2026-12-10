@@ -163,7 +163,6 @@ fun CalculatorKeyPadSpecialKeys(
 @Composable
 fun CalculatorOperatorsRow(
     clickHandler: (MathButtonClass) -> Unit,
-    longClickHandler: (MathButtonClass)-> Unit,
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.onSecondaryContainer,
     backgroundColor: Color = MaterialTheme.colorScheme.secondaryContainer
@@ -175,7 +174,6 @@ fun CalculatorOperatorsRow(
         TextButton(
             button = TextButtonClass.CLEAR,
             onClick = { clickHandler(it) },
-            onLongClick = { longClickHandler(it) },
             color = color,
             modifier = Modifier
                 .fillMaxHeight()
@@ -271,7 +269,6 @@ fun CalculatorKeyPadMain(
     ) {
         CalculatorOperatorsRow(
             clickHandler = { viewModel.handleClick(it, localContext) },
-            longClickHandler = { viewModel.handleLongClick(it) },
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
