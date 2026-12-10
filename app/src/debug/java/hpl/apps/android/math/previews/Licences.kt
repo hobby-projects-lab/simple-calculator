@@ -12,7 +12,7 @@ import hpl.apps.android.math.ui.screens.about.licences.Licences
 @Composable
 private fun LicencesScreenPreview(){
     Licences(
-        AboutDestinations.ICONS.screenName,
+        AboutDestinations.DEFAULT.screenName,
         {_->},
         {_->},
         modifier = Modifier.fillMaxSize()

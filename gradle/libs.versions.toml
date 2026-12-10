@@ -1,11 +1,16 @@
 [versions]
-agp = "9.5.2"
+agp = "9.5.3"
 coilCompose = "3.6.3"
 coreKtx = "1.19.1"
+iconsBootstrapOutlineCmp = "2.2.1"
+iconsFontAwesomeSolidCmp = "2.2.1"
+iconsMaterialIconsRoundedCmp = "2.2.1"
+iconsMaterialSymbolsOutlinedCmp = "2.2.1"
+iconsTablerOutlineCmp = "2.2.1"
 lifecycleRuntimeKtx = "2.11.1"
 activityCompose = "1.13.0"
-kotlin = "2.4.21"
-composeBom = "2026.11.01"
+kotlin = "2.5.0"
+composeBom = "2026.12.00"
 keval = "2.1.0"
 splashScreen = "1.2.0"
 navigation = "2.10.2"
@@ -29,6 +34,11 @@ androidx-compose-material3-adaptive-navigation-suite = { group = "androidx.compo
 androidx-lifecycle-viewmodel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigation" }
 androidx-core-splashscreen = { group = "androidx.core", name = "core-splashscreen", version.ref = "splashScreen" }
+icons-bootstrap-outline-cmp = { module = "com.composables:icons-bootstrap-outline-cmp", version.ref = "iconsBootstrapOutlineCmp" }
+icons-font-awesome-solid-cmp = { module = "com.composables:icons-font-awesome-solid-cmp", version.ref = "iconsFontAwesomeSolidCmp" }
+icons-material-icons-rounded-cmp = { module = "com.composables:icons-material-icons-rounded-cmp", version.ref = "iconsMaterialIconsRoundedCmp" }
+icons-material-symbols-outlined-cmp = { module = "com.composables:icons-material-symbols-outlined-cmp", version.ref = "iconsMaterialSymbolsOutlinedCmp" }
+icons-tabler-outline-cmp = { module = "com.composables:icons-tabler-outline-cmp", version.ref = "iconsTablerOutlineCmp" }
 notkamui-keval = { group = "com.notkamui.libs", name = "keval", version.ref = "keval" }
 aboutlibraries-compose-m3 = { module = "com.mikepenz:aboutlibraries-compose-m3", version.ref = "aboutLibraries" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }

@@ -15,116 +15,144 @@ import hpl.apps.android.math.ui.GetData
 import hpl.apps.android.math.ui.components.button.MathButtonClass
 import hpl.apps.android.math.ui.components.button.TextButtonClass
 import hpl.apps.android.math.ui.components.button.VectorButtonClass
+import hpl.apps.android.math.utils.ConversionData
 import hpl.apps.android.math.utils.Dimension
 import hpl.apps.android.math.utils.MeasurementUnit
-import hpl.apps.android.math.utils.baseUnit2Index
-import hpl.apps.android.math.utils.baseUnitIndex
-import hpl.apps.android.math.utils.oops
+import hpl.apps.android.math.utils.Settings
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
-data class ConverterDisplayState(
-    val expression: String,
-    val cursorPosition: Int,
+data class ConverterLocalizerData(
     val expressionChanged: Boolean,
-    val selectedUnit1: MeasurementUnit,
-    val selectedUnit2: MeasurementUnit,
-    val result: String
+    val resultChanged: Boolean
 )
-
 class ConverterViewModel(
     private val userPreferencesRepository: UserPreferencesRepository,
     private val defaultDispatcher: CoroutineDispatcher
 ): ViewModel(){
-    var selectedDimension = units.keys.first()
-        private set
-
-    private fun getUnitsForCurrentDimension(dimension: Dimension): Map<String, MeasurementUnit>{
-        if(!units.containsKey(dimension)) oops("Units not found for the dimension $dimension.")
-        return units[dimension]!!
+    private val _settings = MutableStateFlow(GetData.emptySettings)
+    val settings = _settings.asStateFlow()
+    private fun setSettings(value: Settings) {
+        _settings.value = value
     }
 
-    private fun initializeUnit1(dimension: Dimension, unitsForCurrentDimension: Map<String, MeasurementUnit>): MeasurementUnit {
-        if(!unitsForCurrentDimension.containsKey(baseUnitIndex)) oops("Unit $baseUnitIndex not found for the dimension $dimension.")
-        return unitsForCurrentDimension[baseUnitIndex]!!
-    }
+    val dimensions = GetData.dimensionUnisMap
 
-    private fun initializeUnit2(dimension: Dimension, unitsForCurrentDimension: Map<String, MeasurementUnit>): MeasurementUnit {
-        if(!unitsForCurrentDimension.containsKey(baseUnit2Index)) oops("Unit $baseUnit2Index not found for the dimension $dimension.")
-        return unitsForCurrentDimension[baseUnit2Index]!!
-    }
+    private val _localizerData = MutableStateFlow(ConverterLocalizerData(expressionChanged = true, resultChanged = true))
+    val localizerData = _localizerData.asStateFlow()
 
-    private fun initializeState(): MutableStateFlow<ConverterDisplayState> {
-        val unitsForCurrentDimension = getUnitsForCurrentDimension(selectedDimension)
-        return MutableStateFlow(
-            ConverterDisplayState(
-                "",
-                0,
-                false,
-                initializeUnit1(selectedDimension, unitsForCurrentDimension),
-                initializeUnit2(selectedDimension, unitsForCurrentDimension),
-                ""
-            )
+    private val _conversionData = MutableStateFlow(GetData.emptyConversionData)
+    val conversionData = _conversionData.asStateFlow()
+    private fun setConversionData(
+        save: Boolean,
+        dimension: Dimension? = null,
+        expression: String? = null,
+        cursorPosition: Int? = null,
+        selectedUnit1: MeasurementUnit? = null,
+        selectedUnit2: MeasurementUnit? = null,
+        result: String? = null
+    ){
+        _localizerData.value = _localizerData.value.copy(
+            expressionChanged = expression != null,
+            resultChanged = result != null
         )
-    }
-
-    val state = initializeState()
-
-    fun setUnit1(unit: MeasurementUnit, context: Context){
-        setLoadingState(
-            expression = state.value.expression,
-            cursorPosition = state.value.cursorPosition,
-            expressionChanged = false,
-            selectedUnit1 = unit,
-            selectedUnit2 = state.value.selectedUnit2,
-            context = context
+        _conversionData.value = _conversionData.value.copy(
+            dimension = dimension?: _conversionData.value.dimension,
+            expression = expression?: _conversionData.value.expression,
+            cursorPosition = cursorPosition?: _conversionData.value.cursorPosition,
+            selectedUnit1 = selectedUnit1?: _conversionData.value.selectedUnit1,
+            selectedUnit2 = selectedUnit2?: _conversionData.value.selectedUnit2,
+            result = result?: _conversionData.value.result
         )
-        startNewJob {
-            state.value = state.value.copy(
-                result = convert(state.value.expression, state.value.selectedUnit1, state.value.selectedUnit2, context)?: ""
-            )
+        if(save){
+            GetData.setPreference(
+                _conversionData.value,
+                viewModelScope,
+                defaultDispatcher
+            ){
+                userPreferencesRepository.saveConversionData(
+                    it.copy(
+                        cursorPosition = it.expression.length,
+                        result = ""
+                    )
+                )
+            }
         }
     }
 
-    fun setUnit2(unit: MeasurementUnit, context: Context){
-        setLoadingState(
-            expression = state.value.expression,
-            cursorPosition = state.value.cursorPosition,
-            expressionChanged = false,
-            selectedUnit1 = state.value.selectedUnit1,
-            selectedUnit2 = unit,
-            context = context
-        )
-        startNewJob {
-            state.value = state.value.copy(
-                result = convert(state.value.expression, state.value.selectedUnit1, state.value.selectedUnit2, context)?: ""
+    fun setUnit(unit: MeasurementUnit, second: Boolean, context: Context){
+        val unit1 = if(second) _conversionData.value.selectedUnit1 else unit
+        val unit2 = if(second) unit else _conversionData.value.selectedUnit2
+        startNewJob(
+            context,
+            _conversionData.value.copy(
+                selectedUnit1 = unit1,
+                selectedUnit2 = unit2
             )
+        ) {
+            convert(
+                _conversionData.value.expression,
+                unit1,
+                unit2,
+                context
+            )?: ""
         }
     }
 
-    private fun clearState(){
-        state.value = ConverterDisplayState(
-            "",
-            0,
+    private fun clearConversionData(){
+        setConversionData(
             true,
-            state.value.selectedUnit1,
-            state.value.selectedUnit2,
-            ""
+            dimension = _conversionData.value.dimension,
+            expression = GetData.emptyConversionData.expression,
+            cursorPosition = GetData.emptyConversionData.cursorPosition,
+            selectedUnit1 = _conversionData.value.selectedUnit1,
+            selectedUnit2 = _conversionData.value.selectedUnit2,
+            result = GetData.emptyConversionData.result
         )
     }
 
-    fun reset(dimension: Dimension){
-        selectedDimension = dimension
-        state.value = initializeState().value
+    fun reset(dimension: Dimension, context: Context){
+        viewModelScope.launch {
+            setSettings(GetData.getSettings(userPreferencesRepository.settings))
+            when {
+                dimension != _conversionData.value.dimension -> {
+                    setConversionData(
+                        true,
+                        dimension,
+                        GetData.emptyConversionData.expression,
+                        GetData.emptyConversionData.cursorPosition,
+                        dimension.baseUnits.first,
+                        dimension.baseUnits.second,
+                        GetData.emptyConversionData.result
+                    )
+                }
+                else -> {
+                    if(_conversionData.value.expression.isNotEmpty()){
+                        startNewJob(
+                            context,
+                            _conversionData.value
+                        ) {
+                            convert(
+                                _conversionData.value.expression,
+                                _conversionData.value.selectedUnit1,
+                                _conversionData.value.selectedUnit2,
+                                context
+                            ) ?: ""
+                        }
+                    }
+                }
+            }
+        }
     }
 
-    private val converterFunction = GetData.expressionHandler()::convert
+    private val _convert = GetData.expressionHandler()::convert
     private suspend fun convert(
         numberAsString: String,
         from: MeasurementUnit,
@@ -133,9 +161,9 @@ class ConverterViewModel(
     ): String?{
         val result = withContext(defaultDispatcher) {
             if(numberAsString.matches(GetData.decimalRegex)) {
-                converterFunction(
+                _convert(
                     numberAsString,
-                    userPreferencesRepository.decimalPlaces.first(),
+                    _settings.value.decimalPlaces,
                     from,
                     to
                 )
@@ -146,124 +174,119 @@ class ConverterViewModel(
     }
 
     fun handleSwap(context: Context){
-        val selectedUnit1 = state.value.selectedUnit2
-        val selectedUnit2 = state.value.selectedUnit1
-        setLoadingState(
-            expression = state.value.result,
-            cursorPosition = state.value.result.length,
-            expressionChanged = true,
-            selectedUnit1 = selectedUnit1,
-            selectedUnit2 = selectedUnit2,
-            context = context
-        )
-        startNewJob {
-            state.value = state.value.copy(
-                result = convert(state.value.expression, state.value.selectedUnit1, state.value.selectedUnit2, context)?: ""
+        val selectedUnit1 = _conversionData.value.selectedUnit2
+        val selectedUnit2 = _conversionData.value.selectedUnit1
+        startNewJob(
+            context,
+            _conversionData.value.copy(
+                selectedUnit1 = selectedUnit1,
+                selectedUnit2 = selectedUnit2
             )
+        ){
+            convert(
+                _conversionData.value.expression,
+                selectedUnit1,
+                selectedUnit2,
+                context
+            )?: ""
         }
     }
 
     fun handleClick(button: MathButtonClass, from: MeasurementUnit, to: MeasurementUnit, context: Context){
         when(button){
             VectorButtonClass.BACKSPACE ->{
-                val minCursorPosition = if(state.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
-                if(state.value.cursorPosition>minCursorPosition) {
-                    val newExpression = state.value.expression.removeRange(
-                        state.value.cursorPosition - 1..<state.value.cursorPosition
+                val minCursorPosition = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
+                if(_conversionData.value.cursorPosition>minCursorPosition) {
+                    val newExpression = _conversionData.value.expression.removeRange(
+                        _conversionData.value.cursorPosition - 1..<_conversionData.value.cursorPosition
                     )
-                    setLoadingState(
-                        expression = newExpression,
-                        cursorPosition = state.value.cursorPosition-1,
-                        expressionChanged = true,
-                        selectedUnit1 = state.value.selectedUnit1,
-                        selectedUnit2 = state.value.selectedUnit2,
-                        context = context
-                    )
-                    startNewJob {
-                        state.value = state.value.copy(
-                            result = convert(newExpression, from, to, context)?: ""
+                    val newCursorPosition = _conversionData.value.cursorPosition -1
+                    startNewJob(
+                        context,
+                        _conversionData.value.copy(
+                            expression = newExpression,
+                            cursorPosition = newCursorPosition
                         )
+                    ){
+                        convert(newExpression, from, to, context)?: ""
                     }
                 }
             }
             TextButtonClass.CLEAR ->{
+                clearConversionData()
                 cancelJob()
-                clearState()
             }
             TextButtonClass.CURSOR_FORWARD ->{
-                val minCursorPosition = if(state.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
-                state.value = state.value.copy(
+                val minCursorPosition = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
+                setConversionData(
+                    false,
                     cursorPosition = maxOf(
                         minCursorPosition,
-                        state.value.cursorPosition-1
-                    ),
-                    expressionChanged = false
+                        _conversionData.value.cursorPosition-1
+                    )
                 )
             }
             TextButtonClass.CURSOR_BACK ->{
-                state.value = state.value.copy(
+                setConversionData(
+                    false,
                     cursorPosition = minOf(
-                        state.value.expression.length,
-                        state.value.cursorPosition+1
-                    ),
-                    expressionChanged = false
+                        _conversionData.value.expression.length,
+                        _conversionData.value.cursorPosition+1
+                    )
                 )
             }
             TextButtonClass.QUICK_CURSOR_FORWARD ->{
-                val minCursorPosition = if(state.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
-                state.value = state.value.copy(
-                    cursorPosition = minCursorPosition,
-                    expressionChanged = false
+                val minCursorPosition = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
+                setConversionData(
+                    false,
+                    cursorPosition = minCursorPosition
                 )
             }
             TextButtonClass.QUICK_CURSOR_BACK ->{
-                state.value = state.value.copy(
-                    cursorPosition = state.value.expression.length,
-                    expressionChanged = false
+                setConversionData(
+                    false,
+                    cursorPosition = _conversionData.value.expression.length
                 )
             }
 
             TextButtonClass.SIGN ->{
                 var newCursorPosition: Int
-                val newExpression = if(state.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)){
-                    newCursorPosition = state.value.cursorPosition-1
-                    state.value.expression.removeRange(0..<1)
+                val newExpression = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)){
+                    newCursorPosition = _conversionData.value.cursorPosition-1
+                    _conversionData.value.expression.removeRange(0..<1)
                 }else{
-                    newCursorPosition = state.value.cursorPosition+1
-                    (TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)+state.value.expression
+                    newCursorPosition = _conversionData.value.cursorPosition+1
+                    (TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)+_conversionData.value.expression
                 }
-                setLoadingState(
-                    expression = newExpression,
-                    cursorPosition = newCursorPosition,
-                    expressionChanged = true,
-                    selectedUnit1 = state.value.selectedUnit1,
-                    selectedUnit2 = state.value.selectedUnit2,
-                    context = context
-                )
-                startNewJob {
-                    state.value = state.value.copy(
-                        result = convert(newExpression, from, to, context)?: ""
+                startNewJob(
+                    context,
+                    _conversionData.value.copy(
+                        expression = newExpression,
+                        cursorPosition = newCursorPosition
                     )
+                ){
+                    convert(newExpression, from, to, context)?: ""
                 }
             }
             else -> {
                 if(button is TextButtonClass){
-                    val extraString = button.displayText?:button.text
-                    val newExpression = state.value.expression.substring(0, state.value.cursorPosition)+
-                            extraString+
-                            state.value.expression.substring(state.value.cursorPosition)
-                    setLoadingState(
-                        expression = newExpression,
-                        cursorPosition = state.value.cursorPosition+extraString.length,
-                        expressionChanged = true,
-                        selectedUnit1 = state.value.selectedUnit1,
-                        selectedUnit2 = state.value.selectedUnit2,
-                        context = context
-                    )
-                    startNewJob {
-                        state.value = state.value.copy(
-                            result = convert(newExpression, from, to, context)?: ""
+                    val prefix = _conversionData.value.expression.substring(0, _conversionData.value.cursorPosition)
+                    val extraString = if(button == TextButtonClass.DECIMAL_POINT && (prefix.isEmpty()||!prefix.last().isDigit())) {
+                        (TextButtonClass.ZERO.displayText?:TextButtonClass.ZERO.text)+(button.displayText?:button.text)
+                    }else{
+                        button.displayText?:button.text
+                    }
+                    val newExpression = prefix + extraString+
+                            _conversionData.value.expression.substring(_conversionData.value.cursorPosition)
+                    val newCursorPosition = _conversionData.value.cursorPosition+extraString.length
+                    startNewJob(
+                        context,
+                        _conversionData.value.copy(
+                            expression = newExpression,
+                            cursorPosition = newCursorPosition
                         )
+                    ){
+                        convert(newExpression, from, to, context)?: ""
                     }
                 }
             }
@@ -271,28 +294,47 @@ class ConverterViewModel(
     }
 
 
-    private lateinit var job: Job
-    private fun cancelJob(){ if(this@ConverterViewModel::job.isInitialized) job.cancel() }
-    private fun startNewJob(callBack: suspend ()-> Unit){
-        cancelJob()
-        job = viewModelScope.launch{callBack()}
-    }
-    private fun setLoadingState(
-        expression: String,
-        cursorPosition: Int,
-        expressionChanged: Boolean,
-        selectedUnit1: MeasurementUnit,
-        selectedUnit2: MeasurementUnit,
-        context: Context
-    ){
-        state.value = ConverterDisplayState(
-            expression,
-            cursorPosition,
-            expressionChanged,
-            selectedUnit1,
-            selectedUnit2,
+    private var job: Job
+    private fun cancelJob(){ job.cancel() }
+    private fun startNewJob(context: Context, loadingState: ConversionData, callBack: suspend ()-> String){
+        setConversionData(
+            false,
+            loadingState.dimension,
+            loadingState.expression,
+            loadingState.cursorPosition,
+            loadingState.selectedUnit1,
+            loadingState.selectedUnit2,
             getString(context, R.string.computing)
         )
+        cancelJob()
+        job = viewModelScope.launch{
+            val jobResult = callBack()
+            setConversionData(
+                true,
+                _conversionData.value.dimension,
+                _conversionData.value.expression,
+                _conversionData.value.cursorPosition,
+                _conversionData.value.selectedUnit1,
+                _conversionData.value.selectedUnit2,
+                jobResult
+            )
+        }
+    }
+
+    init{
+        job = viewModelScope.launch {
+            val data = userPreferencesRepository.conversionData.first()
+            setConversionData(
+                false,
+                data.dimension,
+                data.expression,
+                data.cursorPosition,
+                data.selectedUnit1,
+                data.selectedUnit2,
+                data.result
+            )
+            setSettings(GetData.getSettings(userPreferencesRepository.settings))
+        }
     }
 
     companion object {

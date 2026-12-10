@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +26,6 @@ import hpl.apps.android.math.ui.components.button.MathButtonClass
 import hpl.apps.android.math.ui.screens.converter.components.ConverterDisplay
 import hpl.apps.android.math.ui.screens.converter.components.ConverterKeyPad
 import hpl.apps.android.math.ui.screens.converter.components.DimensionGrid
-import hpl.apps.android.math.utils.Dimension
 import hpl.apps.android.math.utils.MeasurementUnit
 import java.util.Locale
 
@@ -44,6 +41,7 @@ fun Converter(
     viewModel: ConverterViewModel = viewModel(factory = ConverterViewModel.Factory),
     navController: NavHostController = rememberNavController()
 ){
+    val context = LocalContext.current
     NavHost(
         navController = navController,
         startDestination = ConverterDestinations.GRID.screenName,
@@ -51,31 +49,27 @@ fun Converter(
     ) {
         composable(route = ConverterDestinations.GRID.screenName) {
             DimensionGrid(
+                dimensions = viewModel.dimensions.values,
                 setDestination = {
-                    if (viewModel.selectedDimension != it) {
-                        viewModel.reset(it)
-                    }
+                    viewModel.reset(it, context)
                     navController.navigate(ConverterDestinations.MAIN.screenName)
                 },
                 modifier = Modifier.fillMaxSize()
             )
         }
         composable(route = ConverterDestinations.MAIN.screenName) {
-            val context = LocalContext.current
-            val state by viewModel.state.collectAsState()
             ConverterScreen(
-                viewModel.selectedDimension,
-                state,
+                viewModel,
                 clickHandler = {
                     viewModel.handleClick(
                         it,
-                        state.selectedUnit1,
-                        state.selectedUnit2,
+                        viewModel.conversionData.value.selectedUnit1,
+                        viewModel.conversionData.value.selectedUnit2,
                         context
                     )
                 },
-                setUnit1 = { viewModel.setUnit1(it, context) },
-                setUnit2 = { viewModel.setUnit2(it, context) },
+                setUnit1 = { viewModel.setUnit(it, false, context) },
+                setUnit2 = { viewModel.setUnit(it, true, context) },
                 swap = { viewModel.handleSwap(context) },
                 modifier = Modifier.fillMaxSize()
             )
@@ -86,8 +80,7 @@ fun Converter(
 
 @Composable
 private fun ConverterScreen(
-    dimension: Dimension,
-    state: ConverterDisplayState,
+    viewModel: ConverterViewModel,
     clickHandler: (MathButtonClass) -> Unit,
     setUnit1: (MeasurementUnit) -> Unit,
     setUnit2: (MeasurementUnit) -> Unit,
@@ -120,8 +113,7 @@ private fun ConverterScreen(
                             .weight(1f)
                     )
                     ConverterDisplay(
-                        dimension = dimension,
-                        state = state,
+                        viewModel = viewModel,
                         localizer = localizer,
                         setUnit1 = setUnit1,
                         setUnit2 = setUnit2,
@@ -139,8 +131,7 @@ private fun ConverterScreen(
                         .fillMaxSize()
                 ) {
                     ConverterDisplay(
-                        dimension = dimension,
-                        state = state,
+                        viewModel = viewModel,
                         localizer = localizer,
                         setUnit1 = setUnit1,
                         setUnit2 = setUnit2,

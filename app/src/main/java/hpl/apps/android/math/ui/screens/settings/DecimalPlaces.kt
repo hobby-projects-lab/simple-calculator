@@ -2,7 +2,6 @@ package hpl.apps.android.math.ui.screens.settings
 
 import android.content.Context
 import android.widget.Toast
-import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -10,7 +9,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -26,13 +24,11 @@ import hpl.apps.android.math.ui.screens.utils.GenericDialog
 
 @Composable
 fun DecimalPlacesDialog(
-    @StringRes id: Int,
     onDismiss: ()-> Unit,
-    viewModel: SettingsViewModel
+    setValue: (Int)-> Unit
 ){
     val context = LocalContext.current
 
-    val state by viewModel.decimalPlaces.collectAsState()
     var input by rememberSaveable { mutableStateOf("") }
 
     val onDone = {
@@ -40,18 +36,17 @@ fun DecimalPlacesDialog(
         if (x == null){
             decimalPlacesConstraintsMessage(context)
         }else{
-            viewModel.setDecimalPlaces(x)
+            setValue(x)
             onDismiss()
         }
     }
 
     GenericDialog(
-        id = id,
+        id = R.string.decimal_places,
         onDismissRequest = { onDismiss() },
         content = {
             TextField(
                 value = input,
-                placeholder = { Text(state.toString()) },
                 onValueChange = {
                     if(it.isEmpty()){
                         input  = it

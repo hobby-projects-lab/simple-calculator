@@ -28,6 +28,7 @@ fun Calculator(
     calculatorViewModel: CalculatorViewModel = viewModel(factory = CalculatorViewModel.Factory)
 ){
     val localContext = LocalContext.current
+    calculatorViewModel.reset(localContext)
     CalculatorScreen(
         viewModel = calculatorViewModel,
         clickHandler = {button -> calculatorViewModel.handleClick(button, localContext) },
@@ -54,6 +55,7 @@ private fun CalculatorScreen(
         }
 
         val orientation = remember(localConfiguration) { localConfiguration.orientation }
+
         if (orientation == Configuration.ORIENTATION_LANDSCAPE) {
             Row(
                 modifier = modifier

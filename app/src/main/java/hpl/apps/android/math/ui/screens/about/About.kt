@@ -13,7 +13,6 @@ import hpl.apps.android.math.ui.screens.about.licences.Licences
 
 enum class AboutDestinations(val screenName: String){
     DEFAULT("default"),
-    ICONS("icons"),
     FONTS("fonts"),
     LIBRARIES("libraries"),
     LICENCES("licences")
@@ -40,14 +39,6 @@ fun About(
         composable(route = AboutDestinations.LICENCES.screenName) {
             Licences(
                 screenName = AboutDestinations.LICENCES.screenName,
-                openLink = { x -> uriHandler.openUri(x) },
-                navigate = { x -> navController.navigate(x) },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-        composable(route = AboutDestinations.ICONS.screenName){
-            Licences(
-                screenName = AboutDestinations.ICONS.screenName,
                 openLink = { x -> uriHandler.openUri(x) },
                 navigate = { x -> navController.navigate(x) },
                 modifier = Modifier.fillMaxSize()
