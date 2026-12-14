@@ -14,8 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ExpandLess
@@ -36,8 +35,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +44,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.screens.converter.ConverterLocalizer
 import hpl.apps.android.math.ui.screens.converter.ConverterViewModel
-import hpl.apps.android.math.ui.screens.utils.InputFieldWrapper
+import hpl.apps.android.math.ui.screens.utils.InputField
 import hpl.apps.android.math.ui.screens.utils.copyToClipboard
 import hpl.apps.android.math.ui.theme.CalculatorShapes
 import hpl.apps.android.math.ui.theme.CalculatorTypography
@@ -112,30 +109,25 @@ fun ConverterDisplay(
                             .fillMaxWidth()
                             .padding(vertical = dimensionResource(R.dimen.converter_input_field_padding))
                     ) {
-                        InputFieldWrapper(settings.cursorBlinking) {focusRequester, textFieldState ->
-                            val expression = localizer.getLocalizedExpression(state.expression, localizerData.expressionChanged)
-                            LaunchedEffect(state.cursorPosition, state.expression) {
-                                textFieldState.edit{
-                                    replace(0, length, expression)
-                                    selection = TextRange(
-                                        localizer.findCursorPositionInLocalizedExpression(
-                                            expression,
-                                            state.expression.length,
-                                            state.cursorPosition
-                                        )
+                        val expression = localizer.getLocalizedExpression(state.expression, localizerData.expressionChanged)
+                        val textFieldState = rememberTextFieldState()
+                        LaunchedEffect(state.cursorPosition, state.expression) {
+                            textFieldState.edit{
+                                replace(0, length, expression)
+                                selection = TextRange(
+                                    localizer.findCursorPositionInLocalizedExpression(
+                                        expression,
+                                        state.expression.length,
+                                        state.cursorPosition
                                     )
-                                }
+                                )
                             }
-                            BasicTextField(
-                                state = textFieldState,
-                                textStyle = CalculatorTypography.input.copy(color = MaterialTheme.colorScheme.onSurface),
-                                lineLimits = TextFieldLineLimits.SingleLine,
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .focusRequester(focusRequester)
-                            )
                         }
+                        InputField(
+                            state = textFieldState,
+                            cursorBlinking = if(viewModel.initialized) settings.cursorBlinking else null,
+                            modifier = Modifier.weight(1f)
+                        )
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
                         Text(
                             text = state.selectedUnit1.symbol,

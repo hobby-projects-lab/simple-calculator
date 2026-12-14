@@ -10,7 +10,6 @@
     <string name="version">Version %1$s</string>
     <string name="source">Source code</string>
     <string name="bug_reports">Bug reports</string>
-    <string name="website">Website</string>
     <string name="donate">Donate</string>
 
     <!-- Screens -->
@@ -22,7 +21,6 @@
     <!-- Third-party licences categories -->
     <string name="third_party_licences">Third-party licences</string>
     <string name="fonts">Fonts</string>
-    <string name="icons">Icons</string>
     <string name="libraries">Libraries</string>
 
     <!-- Error messages -->

@@ -7,7 +7,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -21,11 +20,13 @@ import androidx.compose.ui.text.input.KeyboardType
 import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.GetData
 import hpl.apps.android.math.ui.screens.utils.GenericDialog
+import hpl.apps.android.math.ui.screens.utils.SettingsInputField
 
 @Composable
 fun DecimalPlacesDialog(
     onDismiss: ()-> Unit,
-    setValue: (Int)-> Unit
+    setValue: (Int)-> Unit,
+    cursorBlinking: Boolean?
 ){
     val context = LocalContext.current
 
@@ -45,7 +46,7 @@ fun DecimalPlacesDialog(
         id = R.string.decimal_places,
         onDismissRequest = { onDismiss() },
         content = {
-            TextField(
+            SettingsInputField(
                 value = input,
                 onValueChange = {
                     if(it.isEmpty()){
@@ -67,6 +68,7 @@ fun DecimalPlacesDialog(
                 keyboardActions = KeyboardActions(
                     onDone = { onDone() }
                 ),
+                cursorBlinking = cursorBlinking,
                 modifier = Modifier.fillMaxWidth()
             )
         }

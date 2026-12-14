@@ -3,7 +3,6 @@ package hpl.apps.android.math.data
 import androidx.compose.ui.util.fastJoinToString
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -40,14 +39,11 @@ class UserPreferencesRepository(
         private const val DEFAULT_SETTINGS = "true$DELIMITER$DEFAULT_DECIMAL_PLACES$DELIMITER$DEFAULT_MAX_HISTORY_SIZE$DELIMITER$DEFAULT_ERRORS_IN_HISTORY"
 
         private val CALCULATION_DATA = stringPreferencesKey("calculation data")
-        private const val DEFAULT_CALCULATION_DATA = "${DELIMITER}0$DELIMITER"
+        private const val DEFAULT_CALCULATION_DATA = "${DELIMITER}0$DELIMITER${DELIMITER}false"
 
         private val CONVERSION_DATA = stringPreferencesKey("conversion data")
         private val defaultDimension = dimensions.values.first()
         private val DEFAULT_CONVERSION_DATA = "${defaultDimension.id}$DELIMITER${DELIMITER}0$DELIMITER${defaultDimension.baseUnits.first.id}$DELIMITER${defaultDimension.baseUnits.second.id}$DELIMITER"
-
-        private val DEGREE_MODE = booleanPreferencesKey("degree mode")
-        private const val DEFAULT_DEGREE_MODE = false
 
         private val HISTORY = stringPreferencesKey("history")
         private const val DEFAULT_HISTORY = ""
@@ -113,19 +109,17 @@ class UserPreferencesRepository(
         it.fastJoinToString("$DELIMITER", limit = MAX_MAX_HISTORY_SIZE, truncated = "")
     }
 
-    val degreeMode = getPreference(DEGREE_MODE, DEFAULT_DEGREE_MODE){it}
-    suspend fun saveDegreeMode(value: Boolean) = savePreference(DEGREE_MODE, value){it}
-
     val calculationData = getPreference(CALCULATION_DATA, DEFAULT_CALCULATION_DATA){
         val data = it.split(DELIMITER)
         CalculationData(
             data[0],
             data[1].toInt(),
-            data[2]
+            data[2],
+            data[3].toBoolean()
         )
     }
     suspend fun saveCalculationData(value: CalculationData) = savePreference(CALCULATION_DATA, value){
-        "${value.expression}$DELIMITER${value.cursorPosition}$DELIMITER${value.preview}"
+        "${value.expression}$DELIMITER${value.cursorPosition}$DELIMITER${value.preview}$DELIMITER${value.degreeMode}"
     }
 
     val conversionData = getPreference(CONVERSION_DATA, DEFAULT_CONVERSION_DATA){

@@ -294,11 +294,11 @@ class ConverterViewModel(
     }
 
 
-    private var job: Job
-    private fun cancelJob(){ job.cancel() }
+    private lateinit var job: Job
+    private fun cancelJob(){ if(this@ConverterViewModel::job.isInitialized) job.cancel() }
     private fun startNewJob(context: Context, loadingState: ConversionData, callBack: suspend ()-> String){
         setConversionData(
-            false,
+            true,
             loadingState.dimension,
             loadingState.expression,
             loadingState.cursorPosition,
@@ -321,8 +321,10 @@ class ConverterViewModel(
         }
     }
 
+    var initialized = false
+        private set
     init{
-        job = viewModelScope.launch {
+        viewModelScope.launch {
             val data = userPreferencesRepository.conversionData.first()
             setConversionData(
                 false,
@@ -334,6 +336,7 @@ class ConverterViewModel(
                 data.result
             )
             setSettings(GetData.getSettings(userPreferencesRepository.settings))
+            initialized = true
         }
     }
 

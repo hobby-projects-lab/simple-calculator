@@ -12,8 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.History
@@ -32,8 +31,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
@@ -47,7 +44,7 @@ import hpl.apps.android.math.ui.screens.calculator.CalculatorLocalizer
 import hpl.apps.android.math.ui.screens.calculator.CalculatorViewModel
 import hpl.apps.android.math.ui.screens.utils.DISABLED_ALPHA
 import hpl.apps.android.math.ui.screens.utils.GenericDialog
-import hpl.apps.android.math.ui.screens.utils.InputFieldWrapper
+import hpl.apps.android.math.ui.screens.utils.InputField
 import hpl.apps.android.math.ui.screens.utils.copyToClipboard
 import hpl.apps.android.math.ui.theme.CalculatorShapes
 import hpl.apps.android.math.ui.theme.CalculatorTypography
@@ -75,7 +72,6 @@ fun CalculatorDisplay(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            val degreeMode by viewModel.degreeMode.collectAsState()
             var displayHistory by rememberSaveable{ mutableStateOf(false) }
             val closeHistory = { displayHistory = false }
 
@@ -90,7 +86,7 @@ fun CalculatorDisplay(
                     .padding(dimensionResource(R.dimen.history_icon_padding))
             )
             OptionButton(
-                button = if (degreeMode) TextButtonClass.DEG else TextButtonClass.RAD,
+                button = if (state.degreeMode) TextButtonClass.DEG else TextButtonClass.RAD,
                 onClick = { viewModel.handleClick(it, localContext) },
                 textStyle = MaterialTheme.typography.labelMedium
             )
@@ -147,29 +143,24 @@ fun CalculatorDisplay(
                     .padding(dimensionResource(R.dimen.icon_padding))
             )
             Spacer(modifier = Modifier.width(dimensionResource(R.dimen.calculator_input_field_horiz_padding)))
-            InputFieldWrapper(settings.cursorBlinking) {focusRequester, textFieldState ->
-                LaunchedEffect(state.cursorPosition, state.expression) {
-                    textFieldState.edit{
-                        replace(0, length, expression)
-                        selection = TextRange(
-                            localizer.findCursorPositionInLocalizedExpression(
-                                expression,
-                                state.expression.length,
-                                state.cursorPosition
-                            )
+            val textFieldState = rememberTextFieldState()
+            LaunchedEffect(state.cursorPosition, state.expression) {
+                textFieldState.edit{
+                    replace(0, length, expression)
+                    selection = TextRange(
+                        localizer.findCursorPositionInLocalizedExpression(
+                            expression,
+                            state.expression.length,
+                            state.cursorPosition
                         )
-                    }
+                    )
                 }
-                BasicTextField(
-                    state = textFieldState,
-                    textStyle = CalculatorTypography.input.copy(color = MaterialTheme.colorScheme.onSurface),
-                    lineLimits = TextFieldLineLimits.SingleLine,
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
-                    modifier = Modifier
-                        .weight(1f)
-                        .focusRequester(focusRequester)
-                )
             }
+            InputField(
+                state = textFieldState,
+                cursorBlinking = if(viewModel.initialized) settings.cursorBlinking else null,
+                modifier = Modifier.weight(1f)
+            )
         }
         Spacer(modifier = Modifier.weight(1f))
         val preview = localizer.getLocalizedPreview(state.preview, localizerData.previewChanged)

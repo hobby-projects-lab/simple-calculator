@@ -65,7 +65,8 @@ class CalculatorViewModel(
         save: Boolean,
         expression: String? = null,
         cursorPosition: Int? = null,
-        preview: String? = null
+        preview: String? = null,
+        degreeMode: Boolean? = null
     ){
         _localizerData.value = _localizerData.value.copy(
             expressionChanged = expression != null,
@@ -74,7 +75,8 @@ class CalculatorViewModel(
         _calculationData.value = _calculationData.value.copy(
             expression = expression?: _calculationData.value.expression,
             cursorPosition = cursorPosition?: _calculationData.value.cursorPosition,
-            preview = preview?: _calculationData.value.preview
+            preview = preview?: _calculationData.value.preview,
+            degreeMode = degreeMode?: _calculationData.value.degreeMode
         )
         if(save){
             GetData.setPreference(
@@ -93,23 +95,10 @@ class CalculatorViewModel(
     }
     val calculationData = _calculationData.asStateFlow()
 
-    private val _degreeMode = MutableStateFlow(false)
-    fun setDegreeMode(value: Boolean) {
-        _degreeMode.value = value
-        GetData.setPreference(
-            value,
-            viewModelScope,
-            defaultDispatcher
-        ){
-            userPreferencesRepository.saveDegreeMode(it)
-        }
-    }
-    val degreeMode = _degreeMode.asStateFlow()
-
     private val _history = MutableStateFlow(listOf<String>())
     val history = _history.asStateFlow()
-    private fun initializeHistory(value: List<String>){
-        _history.value = value
+    private suspend fun initializeHistory(){
+        _history.value = userPreferencesRepository.history.first()
     }
     private fun addItemToHistory(value: String, isError: Boolean){
         if(!isError||_settings.value.errorsInHistory){
@@ -220,7 +209,7 @@ class CalculatorViewModel(
             evaluate(
                 processedExpression,
                 _settings.value.decimalPlaces,
-                _degreeMode.value
+                _calculationData.value.degreeMode
             )
         }
     private suspend fun evaluateExpression(expression: String): String?{
@@ -350,7 +339,10 @@ class CalculatorViewModel(
                 )
             }
             TextButtonClass.DEG ->{
-                setDegreeMode(!_degreeMode.value)
+                setCalculationData(
+                    true,
+                    degreeMode = !_calculationData.value.degreeMode
+                )
                 if(_calculationData.value.expression.isNotEmpty()) {
                     startNewJob(
                         context,
@@ -362,7 +354,10 @@ class CalculatorViewModel(
                 }
             }
             TextButtonClass.RAD ->{
-                setDegreeMode(!_degreeMode.value)
+                setCalculationData(
+                    true,
+                    degreeMode = !_calculationData.value.degreeMode
+                )
                 if(_calculationData.value.expression.isNotEmpty()) {
                     startNewJob(
                         context,
@@ -400,28 +395,34 @@ class CalculatorViewModel(
         }
     }
 
+    var initialized = false
+        private set
     fun reset(context: Context){
-        if(initRan){
-            viewModelScope.launch {
-                setSettings(GetData.getSettings(userPreferencesRepository.settings))
-                if(_calculationData.value.expression.isNotEmpty()){
-                    startNewJob(
-                        context,
-                        true,
-                        _calculationData.value
-                    ) {
-                        previewResult(_calculationData.value.expression)?: ""
-                    }
+        viewModelScope.launch {
+            if(!initialized){
+                val data = userPreferencesRepository.calculationData.first()
+                setCalculationData(false, data.expression, data.cursorPosition, data.preview, data.degreeMode)
+                initializeHistory()
+            }
+            setSettings(GetData.getSettings(userPreferencesRepository.settings))
+            initialized = true
+            if(_calculationData.value.expression.isNotEmpty()){
+                startNewJob(
+                    context,
+                    true,
+                    _calculationData.value
+                ) {
+                    previewResult(_calculationData.value.expression)?: ""
                 }
             }
         }
     }
 
-    private var job: Job
-    private fun cancelJob(){ job.cancel() }
+    private lateinit var job: Job
+    private fun cancelJob(){ if(this@CalculatorViewModel::job.isInitialized) job.cancel() }
     private fun startNewJob(context: Context, isPreview: Boolean,loadingState: CalculationData, callBack: suspend ()-> String){
         setCalculationData(
-            false,
+            true,
             loadingState.expression,
             loadingState.cursorPosition,
             getString(context, R.string.computing)
@@ -444,25 +445,6 @@ class CalculatorViewModel(
                     ""
                 )
             }
-        }
-    }
-
-    private var initRan = false
-    init {
-        job = viewModelScope.launch {
-            val data = userPreferencesRepository.calculationData.first()
-            setCalculationData(false, data.expression, data.cursorPosition, data.preview)
-            setDegreeMode(userPreferencesRepository.degreeMode.first())
-            initializeHistory(userPreferencesRepository.history.first())
-            setSettings(GetData.getSettings(userPreferencesRepository.settings))
-            if(_calculationData.value.expression.isNotEmpty()){
-                val preview = previewResult(_calculationData.value.expression)?: ""
-                setCalculationData(
-                    true,
-                    preview = preview
-                )
-            }
-            initRan = true
         }
     }
 

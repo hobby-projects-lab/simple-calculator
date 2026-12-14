@@ -15,7 +15,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.res.dimensionResource
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -107,75 +105,75 @@ fun Settings(
     val selectSetting = {id: Int -> selected = id}
     val unselectSetting = { selected = null }
 
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides settings.cursorBlinking) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = stringResource(R.string.settings),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier
-                    .padding(
-                        vertical = dimensionResource(R.dimen.heading_vert_padding),
-                        horizontal = dimensionResource(R.dimen.heading_horiz_padding)
-                    )
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            text = stringResource(R.string.settings),
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier
+                .padding(
+                    vertical = dimensionResource(R.dimen.heading_vert_padding),
+                    horizontal = dimensionResource(R.dimen.heading_horiz_padding)
+                )
+        )
+        Column(
+            modifier = modifier
+                .fillMaxWidth()
+                .verticalScroll(scrollState)
+        ) {
+            SettingsLabel(R.string.appearance)
+            SettingsItem(
+                id = R.string.enable_cursor_blinking,
+                value = getValueOrLoading(getBooleanValue(settings.cursorBlinking), loading),
+                selectSetting = { selectSetting(it) },
+                modifier = Modifier.fillMaxWidth()
             )
-            Column(
-                modifier = modifier
-                    .fillMaxWidth()
-                    .verticalScroll(scrollState)
-            ) {
-                SettingsLabel(R.string.appearance)
-                SettingsItem(
-                    id = R.string.enable_cursor_blinking,
-                    value = getValueOrLoading(getBooleanValue(settings.cursorBlinking), loading),
-                    selectSetting = { selectSetting(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.padding(vertical = dimensionResource(R.dimen.settings_screen_section_divider_padding)))
-                SettingsLabel(R.string.calculation)
-                SettingsItem(
-                    id = R.string.decimal_places,
-                    value = getValueOrLoading(settings.decimalPlaces.toString(), loading),
-                    selectSetting = { selectSetting(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.padding(vertical = dimensionResource(R.dimen.settings_screen_section_divider_padding)))
-                SettingsLabel(R.string.history)
-                SettingsItem(
-                    id = R.string.history_size,
-                    descriptionId = R.string.history_size_description,
-                    value = getValueOrLoading(settings.maxHistorySize.toString(), loading),
-                    selectSetting = { selectSetting(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                SettingsItem(
-                    id = R.string.save_errors_in_history,
-                    value = getValueOrLoading(getBooleanValue(settings.errorsInHistory), loading),
-                    selectSetting = { selectSetting(it) },
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
+            Spacer(modifier = Modifier.padding(vertical = dimensionResource(R.dimen.settings_screen_section_divider_padding)))
+            SettingsLabel(R.string.calculation)
+            SettingsItem(
+                id = R.string.decimal_places,
+                value = getValueOrLoading(settings.decimalPlaces.toString(), loading),
+                selectSetting = { selectSetting(it) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.padding(vertical = dimensionResource(R.dimen.settings_screen_section_divider_padding)))
+            SettingsLabel(R.string.history)
+            SettingsItem(
+                id = R.string.history_size,
+                descriptionId = R.string.history_size_description,
+                value = getValueOrLoading(settings.maxHistorySize.toString(), loading),
+                selectSetting = { selectSetting(it) },
+                modifier = Modifier.fillMaxWidth()
+            )
+            SettingsItem(
+                id = R.string.save_errors_in_history,
+                value = getValueOrLoading(getBooleanValue(settings.errorsInHistory), loading),
+                selectSetting = { selectSetting(it) },
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+
+    when (selected) {
+        R.string.enable_cursor_blinking -> {
+            viewModel.setCursorBlinking(!settings.cursorBlinking)
+            unselectSetting()
         }
 
-        when (selected) {
-            R.string.enable_cursor_blinking -> {
-                viewModel.setCursorBlinking(!settings.cursorBlinking)
-                unselectSetting()
-            }
+        R.string.decimal_places -> DecimalPlacesDialog(
+            onDismiss = { unselectSetting() },
+            setValue = { viewModel.setDecimalPlaces(it) },
+            cursorBlinking = if(loading) null else settings.cursorBlinking
+        )
 
-            R.string.decimal_places -> DecimalPlacesDialog(
-                onDismiss = { unselectSetting() },
-                setValue = { viewModel.setDecimalPlaces(it) }
-            )
+        R.string.history_size -> HistorySizeDialog(
+            onDismiss = { unselectSetting() },
+            setValue = { viewModel.setHistorySize(it) },
+            cursorBlinking = if(loading) null else settings.cursorBlinking
+        )
 
-            R.string.history_size -> HistorySizeDialog(
-                onDismiss = { unselectSetting() },
-                setValue = { viewModel.setHistorySize(it) }
-            )
-
-            R.string.save_errors_in_history -> {
-                viewModel.setErrorsInHistory(!settings.errorsInHistory)
-                unselectSetting()
-            }
+        R.string.save_errors_in_history -> {
+            viewModel.setErrorsInHistory(!settings.errorsInHistory)
+            unselectSetting()
         }
     }
 }

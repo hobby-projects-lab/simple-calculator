@@ -22,7 +22,8 @@ data class Dimension (
 data class CalculationData(
     val expression: String,
     val cursorPosition: Int,
-    val preview: String
+    val preview: String,
+    val degreeMode: Boolean
 )
 
 data class ConversionData(

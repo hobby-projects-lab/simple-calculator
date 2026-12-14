@@ -2,12 +2,15 @@ package hpl.apps.android.math.ui.screens.about
 
 import android.content.res.Configuration
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -30,10 +33,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.dimensionResource
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextAlign
-import coil3.compose.AsyncImage
+import androidx.core.content.ContextCompat.getString
 import com.composables.icons.materialsymbols.MaterialSymbols
 import com.composables.icons.materialsymbols.outlined.Credit_card_heart
 import hpl.apps.android.math.AppInfo
@@ -41,6 +48,7 @@ import hpl.apps.android.math.R
 import hpl.apps.android.math.ui.screens.about.licences.LicenceDialog
 import hpl.apps.android.math.ui.screens.utils.FlexGrid
 import hpl.apps.android.math.ui.screens.utils.IconItem
+import hpl.apps.android.math.ui.theme.CalculatorShapes
 
 @Composable
 fun AppInfo(
@@ -95,6 +103,33 @@ fun AppInfo(
 
 
 
+
+@Composable
+private fun AppLogo(
+    modifier: Modifier = Modifier
+){
+    val context = LocalContext.current
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .clearAndSetSemantics{
+                contentDescription = getString(context, R.string.app_icon)
+            }
+    ){
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+        Image(
+            painter = painterResource(R.drawable.ic_launcher_foreground),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
 @Composable
 private fun AppTitle(modifier: Modifier = Modifier){
     Column(
@@ -102,14 +137,11 @@ private fun AppTitle(modifier: Modifier = Modifier){
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
     ){
-        AsyncImage(
-            model = R.mipmap.ic_launcher,
-            contentDescription = stringResource(R.string.app_icon),
-            contentScale = ContentScale.Crop,
+        AppLogo(
             modifier = Modifier
                 .fillMaxHeight(0.25f)
                 .aspectRatio(1f)
-                .clip(MaterialTheme.shapes.medium)
+                .clip(CalculatorShapes.round)
         )
         Spacer(modifier = Modifier.height(dimensionResource(R.dimen.app_info_padding)))
         Text(

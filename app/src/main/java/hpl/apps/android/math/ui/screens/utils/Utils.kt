@@ -17,13 +17,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +36,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalCursorBlinkEnabled
@@ -43,6 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.ContextCompat.getString
 import hpl.apps.android.math.R
+import hpl.apps.android.math.ui.theme.CalculatorTypography
 import kotlinx.coroutines.awaitCancellation
 
 
@@ -57,21 +64,49 @@ fun copyToClipboard(context: Context, text: String) {
 }
 
 @Composable
-fun InputFieldWrapper(
-    cursorBlinking: Boolean,
-    content: @Composable (FocusRequester, TextFieldState)-> Unit
+fun InputField(
+    state: TextFieldState,
+    cursorBlinking: Boolean?,
+    modifier: Modifier = Modifier
 ){
-    CompositionLocalProvider(LocalCursorBlinkEnabled provides cursorBlinking){
+    if(cursorBlinking == null) return
+    CompositionLocalProvider(LocalCursorBlinkEnabled provides cursorBlinking) {
         InterceptPlatformTextInput(
-            interceptor = { _, _ ->
+            interceptor = {_, _ ->
                 awaitCancellation()
             }
         ) {
             val focusRequester = remember { FocusRequester() }
-            val textFieldState = rememberTextFieldState()
+            BasicTextField(
+                state = state,
+                textStyle = CalculatorTypography.input.copy(color = MaterialTheme.colorScheme.onSurface),
+                lineLimits = TextFieldLineLimits.SingleLine,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),
+                modifier = modifier.focusRequester(focusRequester)
+            )
             LaunchedEffect(Unit) { focusRequester.requestFocus() }
-            content(focusRequester, textFieldState)
         }
+    }
+}
+
+@Composable
+fun SettingsInputField(
+    value: String,
+    onValueChange: (String)-> Unit,
+    cursorBlinking: Boolean?,
+    modifier: Modifier = Modifier,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
+){
+    if(cursorBlinking == null) return
+    CompositionLocalProvider(LocalCursorBlinkEnabled provides cursorBlinking) {
+        TextField(
+            value = value,
+            onValueChange = onValueChange,
+            keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
+            modifier = modifier
+        )
     }
 }
 
