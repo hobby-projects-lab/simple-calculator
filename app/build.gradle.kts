@@ -141,7 +141,6 @@ dependencies {
     implementation(libs.icons.font.awesome.solid.cmp)
     implementation(libs.icons.material.icons.rounded.cmp)
     implementation(libs.icons.bootstrap.outline.cmp)
-    implementation(libs.coil.compose)
     implementation(libs.obermuhlner.big.math)
     implementation(libs.androidx.datastore.preferences)
 

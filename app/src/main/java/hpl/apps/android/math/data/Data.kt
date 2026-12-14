@@ -154,7 +154,7 @@ object KevalType: KevalNumber<BigDecimal> {
     fun toRadians(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.toRadians(it[0], getMathContext()) }
 
     fun factorial(a: BigDecimal): BigDecimal = compute(listOf(a)){
-        BigDecimalMath.gamma(add(it[0], ONE), getMathContext())
+        BigDecimalMath.factorial(it[0], getMathContext())
     }
     fun modulus(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)) { it[0].remainder(it[1], getMathContext()) }
     fun power(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ BigDecimalMath.pow(it[0], it[1], getMathContext()) }

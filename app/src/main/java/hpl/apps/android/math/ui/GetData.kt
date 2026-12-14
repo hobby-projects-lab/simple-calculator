@@ -5,10 +5,10 @@ import android.widget.Toast
 import androidx.core.content.ContextCompat.getString
 import hpl.apps.android.math.data.CalculatorException
 import hpl.apps.android.math.data.Constant
-import hpl.apps.android.math.data.SciNotation
 import hpl.apps.android.math.data.ExpressionHandler
 import hpl.apps.android.math.data.MathFunction
 import hpl.apps.android.math.data.Operator
+import hpl.apps.android.math.data.SciNotation
 import hpl.apps.android.math.data.Symbol
 import hpl.apps.android.math.data.UserPreferencesRepository
 import hpl.apps.android.math.data.units.dimensions
@@ -60,7 +60,15 @@ object GetData {
     }
 
     private var cachedSettings: Settings? = null
-    suspend fun getSettings(source: Flow<Settings>): Settings = cachedSettings ?: source.first()
+    suspend fun getSettings(source: Flow<Settings>): Settings{
+        return if(cachedSettings == null){
+            val settings = source.first()
+            cachedSettings = settings
+            settings
+        }else{
+            cachedSettings!!
+        }
+    }
     fun setSettings(
         value: Settings,
         scope: CoroutineScope,
@@ -86,7 +94,8 @@ object GetData {
     val emptyCalculationData = CalculationData(
         expression = "",
         cursorPosition = 0,
-        preview = ""
+        preview = "",
+        false
     )
 
     val emptyConversionData = ConversionData(
