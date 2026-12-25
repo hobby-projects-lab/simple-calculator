@@ -20,6 +20,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
@@ -67,6 +68,7 @@ fun copyToClipboard(context: Context, text: String) {
 fun InputField(
     state: TextFieldState,
     cursorBlinking: Boolean?,
+    onValueChange: (String, Int) -> Unit,
     modifier: Modifier = Modifier
 ){
     if(cursorBlinking == null) return
@@ -79,6 +81,10 @@ fun InputField(
             val focusRequester = remember { FocusRequester() }
             BasicTextField(
                 state = state,
+                inputTransformation = InputTransformation {
+                    if(this.length == state.text.length) onValueChange(this.toString(), this.selection.start)
+                    revertAllChanges()
+                },
                 textStyle = CalculatorTypography.input.copy(color = MaterialTheme.colorScheme.onSurface),
                 lineLimits = TextFieldLineLimits.SingleLine,
                 cursorBrush = SolidColor(MaterialTheme.colorScheme.onBackground),

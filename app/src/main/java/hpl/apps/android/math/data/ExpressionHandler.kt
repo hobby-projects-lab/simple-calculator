@@ -1,5 +1,6 @@
 package hpl.apps.android.math.data
 
+import com.notkamui.keval.kevalBigDecimalOrNull
 import hpl.apps.android.math.utils.MeasurementUnit
 import kotlinx.coroutines.currentCoroutineContext
 import java.math.BigDecimal
@@ -12,10 +13,17 @@ object ExpressionHandler {
             "${Operator.DIV}"+
             "${Operator.POW}"
 
-    private const val ZERO_SUB = "0${Operator.SUB}"
-    private const val PERCENT_TIMES = "${Operator.PERCENT}${Operator.MUL}"
-    private const val TIMES_SQRT = "${Operator.MUL}${Operator.SQRT}"
+    private const val PERCENT_TIMES = "${Operator.PERCENT}${Operator.SUPER_MUL}"
+    private const val TIMES_SQRT = "${Operator.SUPER_MUL}${Operator.SQRT}"
     private const val ROOT_OF = "${Symbol.CLOSE_PARENTHESIS}${Operator.ROOT}"
+
+    private fun isLeftOperand(c: Char): Boolean{
+        return c.isLetterOrDigit() || c == Symbol.CLOSE_PARENTHESIS || c == Symbol.CLOSE_BRACKET
+    }
+    private fun isRightOperand(c: Char): Boolean{
+        return c.isLetterOrDigit() || c == Symbol.OPEN_PARENTHESIS || c == Symbol.OPEN_BRACKET
+    }
+
     private fun process(expression: String): String{
         var processedExpression = expression
 
@@ -30,58 +38,50 @@ object ExpressionHandler {
             processedExpression = "${"${Symbol.OPEN_PARENTHESIS}".repeat(-parenthesesBalance)}$processedExpression"
         }
 
-
-        /*
-        - Replacing '[' with '(' and '](' with ',' to change sciNotation like
-        log[3](9) into log(3,9).
-        - Adding 1 as right operand for percent operator
-        if a right operand is not present in order to allow sciNotation like 1+3%(7-2)
-        - Replacing the scientific notation symbol with its value
-        - Adding () to constants identifiers because they are actually functions
-        */
-
         val l1 = processedExpression.length-1
 
         var i = 0
+        var i1: Int
+        var ip1: Int
         var c: Char
         processedExpression = buildString {
             while (i<processedExpression.length){
                 c = processedExpression[i]
-                when{
+                i1 = i-1
+                ip1 = i+1
+                when {
                     c == Symbol.OPEN_BRACKET -> {
                         append(Symbol.OPEN_PARENTHESIS)
                         i++
                     }
-                    c == Symbol.CLOSE_BRACKET-> {
+                    c == Symbol.CLOSE_BRACKET -> {
                         when{
-                            (i<l1 && processedExpression[i+1] == Symbol.OPEN_PARENTHESIS)->{
+                            (i<l1 && processedExpression[ip1] == Symbol.OPEN_PARENTHESIS)->{
                                 append(Symbol.FUNC_ARGUMENT_SEPARATOR)
                                 i += 2
                             }
-                            (i<l1 && processedExpression[i+1] == Operator.SQRT)->{
+
+                            (i<l1 && processedExpression[ip1] == Operator.SQRT)->{
                                 append(ROOT_OF)
                                 i += 2
                             }
+
                             else->{
                                 append(Symbol.CLOSE_PARENTHESIS)
                                 i++
                             }
                         }
                     }
-                    c == Operator.SUB && (i == 0 || processedExpression[i-1] == Symbol.OPEN_PARENTHESIS || processedExpression[i-1] == Symbol.OPEN_BRACKET || processedExpression[i-1] == Symbol.FUNC_ARGUMENT_SEPARATOR) ->{
-                        append(ZERO_SUB)
-                        i++
-                    }
-                    c == Operator.PERCENT && i<l1 && processedExpression[i+1].isLetterOrDigit() -> {
+                    c == Operator.PERCENT && i<l1 && isRightOperand(processedExpression[ip1]) -> {
                         append(PERCENT_TIMES)
                         i++
                     }
-                    c == Operator.SQRT && i>0 && processedExpression[i-1].isLetterOrDigit() -> {
+                    c == Operator.SQRT && i>0 && isLeftOperand(processedExpression[i1]) -> {
                         append(TIMES_SQRT)
                         i++
                     }
-                    c.isLetter() &&(i == l1 || (!processedExpression[i+1].isLetter()&& processedExpression[i+1] != Symbol.OPEN_PARENTHESIS && processedExpression[i+1] != Symbol.OPEN_BRACKET)) ->{
-                        append("${c}${Symbol.OPEN_PARENTHESIS}${Symbol.CLOSE_PARENTHESIS}")
+                    c.isLetter() && (i == 0 || !processedExpression[i1].isLetter()) && (i == l1 || !processedExpression[ip1].isLetter()) -> {
+                        append("$c${Symbol.OPEN_PARENTHESIS}${Symbol.CLOSE_PARENTHESIS}")
                         i++
                     }
                     else -> {
@@ -95,35 +95,18 @@ object ExpressionHandler {
         return processedExpression
     }
 
-    private fun processConverterExpression(expression: String): BigDecimal?{
-        val result = try {
-            expression.toBigDecimal()
-        }catch (_: Exception){
-            null
-        }
-        return result
-    }
-
 
     suspend fun evaluate(expression: String, decimalPlaces: Int, degreeMode: Boolean): String?{
         val processedExpression = process(expression)
         val result = try{
-            compute(decimalPlaces) {
-                if(degreeMode) {
-                    evaluator_degree_mode.eval(processedExpression)
-                }else{
-                    evaluator.eval(processedExpression)
-                }
-            }
-        }catch (_: Exception){
-            null
-        }
+            val keval = (if(degreeMode) evaluator_degree_mode else evaluator).compile(processedExpression)
+            compute(decimalPlaces) { keval.eval() }
+        }catch (_: Exception){ null }
         return result?.clean()
     }
 
-
     suspend fun convert(numberAsString: String, decimalPlaces: Int, from: MeasurementUnit, to: MeasurementUnit): String?{
-        val number = processConverterExpression(numberAsString) ?: return null
+        val number = numberAsString.kevalBigDecimalOrNull() ?: return null
         val result = try {
             compute(decimalPlaces) { to.fromBase(from.toBase(number)) }
         }catch (_: Exception){

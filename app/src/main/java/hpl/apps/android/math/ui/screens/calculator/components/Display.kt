@@ -158,6 +158,7 @@ fun CalculatorDisplay(
             }
             InputField(
                 state = textFieldState,
+                onValueChange = { value, cursorPosition -> viewModel.setCursorPosition(localizer.findCursorPositionInNonLocalizedExpression(value, cursorPosition)) },
                 cursorBlinking = if(viewModel.initialized) settings.cursorBlinking else null,
                 modifier = Modifier.weight(1f)
             )

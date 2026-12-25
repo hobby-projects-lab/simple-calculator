@@ -98,6 +98,14 @@ android {
                 "proguard-rules.pro"
             )
         }
+        create(AppInfo.VARIANT_ALPHA) {
+            initWith(getByName(AppInfo.VARIANT_RELEASE))
+            applicationIdSuffix = AppInfo.VARIANT_ALPHA
+            versionNameSuffix = "-${AppInfo.VARIANT_ALPHA}"
+            isMinifyEnabled = false
+            isShrinkResources = false
+            signingConfig = signingConfigs.getByName(AppInfo.VARIANT_DEBUG)
+        }
         debug {
             applicationIdSuffix = AppInfo.VARIANT_DEBUG
             versionNameSuffix = "-${AppInfo.VARIANT_DEBUG}"
@@ -152,6 +160,7 @@ dependencies {
 
 private object AppInfo {
     const val VARIANT_RELEASE = "release"
+    const val VARIANT_ALPHA = "alpha"
     const val VARIANT_DEBUG = "debug"
 
     const val APP_ID_KEY = "APP_ID"

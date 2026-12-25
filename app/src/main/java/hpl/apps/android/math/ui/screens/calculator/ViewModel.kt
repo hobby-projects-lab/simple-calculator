@@ -260,6 +260,11 @@ class CalculatorViewModel(
             previewResult(newExpression)?: ""
         }
     }
+    fun setCursorPosition(value: Int){
+        if(value in 0.._calculationData.value.expression.length){
+            setCalculationData(false, cursorPosition = value)
+        }
+    }
 
     fun handleClick(button: MathButtonClass, context: Context){
         when(button){
@@ -271,9 +276,7 @@ class CalculatorViewModel(
                         false,
                         GetData.emptyCalculationData
                     ){
-                        val result = currentCalculationData.preview.ifEmpty {
-                            evaluateExpression(currentCalculationData.expression)
-                        }
+                        val result = if(currentCalculationData.preview.isEmpty() || currentCalculationData.preview == context.getString(R.string.computing)) evaluateExpression(currentCalculationData.expression) else currentCalculationData.preview
                         val isError = result == null
                         if(isError) errorMessage(context)
                         addItemToHistory(currentCalculationData.expression, isError)
@@ -371,11 +374,7 @@ class CalculatorViewModel(
             else -> {
                 if(button is TextButtonClass){
                     val prefix = _calculationData.value.expression.substring(0, _calculationData.value.cursorPosition)
-                    val extraString = if(button == TextButtonClass.DECIMAL_POINT && (prefix.isEmpty()||!prefix.last().isDigit())) {
-                        (TextButtonClass.ZERO.displayText?:TextButtonClass.ZERO.text)+(button.displayText?:button.text)
-                    }else{
-                        button.displayText?:button.text
-                    }
+                    val extraString = button.displayText?:button.text
                     val newExpression = prefix+
                             extraString+
                             _calculationData.value.expression.substring(_calculationData.value.cursorPosition)

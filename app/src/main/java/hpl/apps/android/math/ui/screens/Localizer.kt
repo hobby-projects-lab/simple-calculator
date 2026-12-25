@@ -70,6 +70,20 @@ abstract class Localizer(locale: Locale) {
         }
         return newCursorPosition ?: localizedExpression.length
     }
+    fun findCursorPositionInNonLocalizedExpression(
+        localizedExpression: String,
+        cursorPositionInLocalizedExpression: Int
+    ): Int{
+        var count = 0
+        var i = 0
+        while (i <= cursorPositionInLocalizedExpression-1){
+            if(localizedExpression[i] == groupingSeparator){
+                count++
+            }
+            i++
+        }
+        return cursorPositionInLocalizedExpression-count
+    }
 
 
     companion object{

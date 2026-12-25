@@ -2,7 +2,6 @@ package hpl.apps.android.math.ui
 
 import android.content.Context
 import android.widget.Toast
-import androidx.core.content.ContextCompat.getString
 import hpl.apps.android.math.data.CalculatorException
 import hpl.apps.android.math.data.Constant
 import hpl.apps.android.math.data.ExpressionHandler
@@ -42,7 +41,8 @@ object GetData {
     fun expressionHandler(): ExpressionHandler = ExpressionHandler
 
     fun errorMessage(context: Context) {
-        Toast.makeText(context, getString(context, CalculatorException.id), Toast.LENGTH_LONG).show()
+        val message = context.getString(CalculatorException.id, CalculatorException.parameter)
+        Toast.makeText(context, message, Toast.LENGTH_LONG).show()
         CalculatorException.reset()
     }
 
@@ -112,6 +112,6 @@ object GetData {
     const val MIN_MAX_HISTORY_SIZE = UserPreferencesRepository.MIN_MAX_HISTORY_SIZE
     const val MAX_MAX_HISTORY_SIZE = UserPreferencesRepository.MAX_MAX_HISTORY_SIZE
     const val INTERNAL_DECIMAL_SEPARATOR = Symbol.DECIMAL_POINT
-    val decimalRegex = Regex("${Operator.SUB}?\\d+(\\.\\d*)?")
+    val decimalRegex = Regex("${Operator.SUB}?\\d*\\.?\\d+")
 
 }

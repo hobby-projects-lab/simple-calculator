@@ -11,7 +11,7 @@
     <dimen name="calculator_history_item_horiz_padding">5dp</dimen>
 
     <dimen name="converter_display_field_border_width">0.5dp</dimen>
-    <dimen name="converter_input_field_padding">10dp</dimen>
+    <dimen name="converter_input_field_vert_padding">5dp</dimen>
     <dimen name="converter_display_field_padding">5dp</dimen>
     <dimen name="converter_input_field_horiz_padding">5dp</dimen>
     <dimen name="converter_screen_unit_label_horiz_padding">5dp</dimen>
@@ -30,7 +30,7 @@
     <dimen name="settings_screen_padding">5dp</dimen>
     <dimen name="settings_screen_section_divider_padding">15dp</dimen>
 
-    <dimen name="heading_vert_padding">15dp</dimen>
+    <dimen name="heading_vert_padding">5dp</dimen>
     <dimen name="heading_horiz_padding">5dp</dimen>
 
     <dimen name="box_item_size">105dp</dimen>

@@ -49,6 +49,7 @@ class UserPreferencesRepository(
         private const val DEFAULT_HISTORY = ""
 
         private const val MAX_POWER_OF_TEN = 100
+        private val MAX_FACTORIAL_INPUT: BigDecimal = BigDecimal.valueOf(69L, 0)
         private val UPPER_BOUND = BigDecimal.valueOf(1L, -MAX_POWER_OF_TEN)
         private val LOWER_BOUND = BigDecimal.valueOf(-1L, -MAX_POWER_OF_TEN)
 
@@ -62,11 +63,14 @@ class UserPreferencesRepository(
         fun isMaxInternalPrecision(internalPrecision: Int): Boolean = internalPrecision>=MAX_INTERNAL_PRECISION
 
         private val smallRange = BigDecimal.valueOf(-1L, 10)..BigDecimal.valueOf(1L, 10)
+        private val tinyRange = BigDecimal.valueOf(-1L, MAX_POWER_OF_TEN)..BigDecimal.valueOf(1L, MAX_POWER_OF_TEN)
         private val NEG_TEN_POW_TEN = BigDecimal.valueOf(-1L, -10)
         private val TEN_POW_TEN = BigDecimal.valueOf(1L, -10)
         fun isInRange(value: BigDecimal): Boolean = value > LOWER_BOUND && value < UPPER_BOUND
         fun isInSmallRange(value: BigDecimal): Boolean = value in smallRange
+        fun isInTinyRange(value: BigDecimal): Boolean = value in tinyRange
         fun isInLargeRange(value: BigDecimal): Boolean = value <= NEG_TEN_POW_TEN || value >= TEN_POW_TEN
+        fun isFactorialInputTooLarge(value: BigDecimal): Boolean = value > MAX_FACTORIAL_INPUT
 
         val roundingMode = RoundingMode.HALF_UP
     }
