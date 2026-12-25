@@ -10,6 +10,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
 import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 import kotlin.coroutines.CoroutineContext
 
 
@@ -25,7 +26,8 @@ object Symbol{
 object Operator{
     const val ADD = '+'
     const val SUB = '-'
-    const val MUL = '*'
+    const val MUL = '~'
+    const val SUPER_MUL = '*'
     const val DIV = '/'
     const val POW = '^'
     const val MOD = '%'
@@ -35,10 +37,11 @@ object Operator{
     const val ROOT = '$'
 }
 object OperatorPrecedence{
-    const val ADD = 2
-    const val MUL = 3
+    const val ADD = 1
+    const val MUL = 2
+    const val SUPER_MUL = 3
     const val POW = 4
-    const val HIGHEST = 5
+    const val SUPER = 5
 }
 
 object SciNotation{
@@ -46,7 +49,7 @@ object SciNotation{
     const val SCI_NOTATION_VALUE = "${Operator.MUL}10${Operator.POW}"
 }
 
-object MathFunction{// USE ONLY LETTERS FOR FUNCTIONS NAMES
+object MathFunction{// FUNCTIONS NAMES MUST ONLY HAVE LETTERS AND BE AT LEAST 2 LETTERS LONG
     const val LOG = "log"
     const val LOG_X = "logX"
     const val LN = "ln"
@@ -70,8 +73,8 @@ object MathFunction{// USE ONLY LETTERS FOR FUNCTIONS NAMES
 }
 
 
-object Constant{// USE ONLY LETTERS FOR CONSTANTS NAMES
-    const val PI = "PI"
+object Constant{// CONSTANTS NAMES MUST BE A 1 LETTER LONG STRING
+    const val PI = "P"
     const val E = "e"
 }
 
@@ -83,20 +86,37 @@ object Constant{// USE ONLY LETTERS FOR CONSTANTS NAMES
 object CalculatorException{
     @StringRes var id: Int = R.string.error
         private set
+    var parameter: String? = null
+        private set
 
-    private fun throwException(@StringRes value: Int){
+    private fun throwException(@StringRes value: Int, param: String? = null){
         id = value
+        parameter = param
         throw Exception()
     }
 
     fun reset(){
         id = R.string.error
+        parameter = null
+    }
+    fun divisionByZero(){
+        throwException(R.string.division_by_zero_error)
     }
     fun resultTooLarge(){
         throwException(R.string.result_too_large_error)
     }
     fun expressionWithTooLargeValues(){
         throwException(R.string.expression_with_too_large_values_error)
+    }
+
+    fun factorialOfANonInteger(){
+        throwException(R.string.factorial_of_a_non_integer_error)
+    }
+    fun factorialOfANegativeNumber(){
+        throwException(R.string.factorial_of_a_negative_number_error)
+    }
+    fun factorialHint(hint: String){
+        throwException(R.string.factorial_hint, hint)
     }
 
     fun tempBelowAbsZero(){
@@ -144,19 +164,37 @@ object KevalType: KevalNumber<BigDecimal> {
     fun pi(): BigDecimal = BigDecimalMath.pi(getMathContext())
     fun e(): BigDecimal = BigDecimalMath.e(getMathContext())
 
-    override fun multiply(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].multiply(it[1], getMathContext()) }
-    fun add(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].add(it[1], getMathContext()) }
-    fun subtract(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].subtract(it[1], getMathContext()) }
-    fun divide(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].divide(it[1], getMathContext()) }
+    override fun multiply(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].multiply(it[1]) }
+    fun add(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].add(it[1]) }
+    fun subtract(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ it[0].subtract(it[1]) }
+    fun divide(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){
+        if(it[1].signum() == 0) CalculatorException.divisionByZero()
+        it[0].divide(it[1], getMathContext())
+    }
     fun identity(a: BigDecimal): BigDecimal = compute(listOf(a)){ it[0] }
 
     fun toDegrees(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.toDegrees(it[0], getMathContext()) }
     fun toRadians(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.toRadians(it[0], getMathContext()) }
 
     fun factorial(a: BigDecimal): BigDecimal = compute(listOf(a)){
-        BigDecimalMath.factorial(it[0], getMathContext())
+        if(UserPreferencesRepository.isFactorialInputTooLarge(it[0])) CalculatorException.expressionWithTooLargeValues()
+        if(it[0].signum() < 0) CalculatorException.factorialOfANegativeNumber()
+
+        val int = it[0].setScale(0, UserPreferencesRepository.roundingMode)
+        val diff = it[0].subtract(int)
+        var result = ZERO
+
+        when{
+            diff.compareTo(ZERO) == 0 -> result = BigDecimalMath.factorial(int, getMathContext())
+            UserPreferencesRepository.isInTinyRange(diff) -> CalculatorException.factorialHint("${int.toPlainString()}${Operator.FACT}")
+            else -> CalculatorException.factorialOfANonInteger()
+        }
+        result
     }
-    fun modulus(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)) { it[0].remainder(it[1], getMathContext()) }
+    fun modulus(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)) {
+        val abs = it[1].abs()
+        it[0].subtract(abs.multiply(divide(it[0], abs).setScale(0, RoundingMode.FLOOR)))
+    }
     fun power(a: BigDecimal, b: BigDecimal): BigDecimal = compute(listOf(a, b)){ BigDecimalMath.pow(it[0], it[1], getMathContext()) }
     fun sqrt(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.sqrt(it[0], getMathContext()) }
 
@@ -183,7 +221,7 @@ object KevalType: KevalNumber<BigDecimal> {
     fun asinh(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.asinh(it[0], getMathContext()) }
     fun atanh(a: BigDecimal): BigDecimal = compute(listOf(a)){ BigDecimalMath.atanh(it[0], getMathContext()) }
 
-    fun abs(a: BigDecimal): BigDecimal = compute(listOf(a)){ if(it[0] >= ZERO) it[0] else it[0].multiply(NEG_ONE) }
+    fun abs(a: BigDecimal): BigDecimal = compute(listOf(a)){ it[0].abs() }
 
 }
 val evaluator = Keval.create(KevalType){
@@ -195,6 +233,7 @@ val evaluator = Keval.create(KevalType){
     unaryOperator {
         symbol = Operator.SUB
         isPrefix = true
+        precedence = OperatorPrecedence.SUPER_MUL
         implementation = {a-> KevalType.multiply(a, KevalType.NEG_ONE)}
     }
     unaryOperator {
@@ -226,6 +265,12 @@ val evaluator = Keval.create(KevalType){
         implementation = {a, b -> KevalType.subtract(a, b) }
     }
     binaryOperator {
+        symbol = Operator.MUL
+        precedence = OperatorPrecedence.MUL
+        isLeftAssociative = true
+        implementation = {a, b -> KevalType.multiply(a, b) }
+    }
+    binaryOperator {
         symbol = Operator.DIV
         precedence = OperatorPrecedence.MUL
         isLeftAssociative = true
@@ -245,7 +290,7 @@ val evaluator = Keval.create(KevalType){
     }
     binaryOperator {
         symbol = Operator.ROOT
-        precedence = OperatorPrecedence.HIGHEST
+        precedence = OperatorPrecedence.SUPER
         isLeftAssociative = false
         implementation = { a, b -> KevalType.power(b, KevalType.divide(KevalType.ONE, a)) }
     }
@@ -333,10 +378,12 @@ val evaluator = Keval.create(KevalType){
 
     function {
         name = Constant.PI
+        arity = 0
         implementation = { KevalType.pi() }
     }
     function {
         name = Constant.E
+        arity = 0
         implementation = { KevalType.e() }
     }
 }

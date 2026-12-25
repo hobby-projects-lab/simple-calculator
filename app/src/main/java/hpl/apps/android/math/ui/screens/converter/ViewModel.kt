@@ -106,6 +106,14 @@ class ConverterViewModel(
         }
     }
 
+    private fun getMinCursorPosition(): Int = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
+    fun setCursorPosition(value: Int){
+        val minCursorPosition = getMinCursorPosition()
+        if(value in minCursorPosition.._conversionData.value.expression.length){
+            setConversionData(false, cursorPosition = value)
+        }
+    }
+
     private fun clearConversionData(){
         setConversionData(
             true,
@@ -160,7 +168,7 @@ class ConverterViewModel(
         context: Context
     ): String?{
         val result = withContext(defaultDispatcher) {
-            if(numberAsString.matches(GetData.decimalRegex)) {
+            if(numberAsString.isNotEmpty() && numberAsString.matches(GetData.decimalRegex)) {
                 _convert(
                     numberAsString,
                     _settings.value.decimalPlaces,
@@ -195,7 +203,7 @@ class ConverterViewModel(
     fun handleClick(button: MathButtonClass, from: MeasurementUnit, to: MeasurementUnit, context: Context){
         when(button){
             VectorButtonClass.BACKSPACE ->{
-                val minCursorPosition = if(_conversionData.value.expression.startsWith(TextButtonClass.SIGN.displayText?: TextButtonClass.SIGN.text)) 1 else 0
+                val minCursorPosition = getMinCursorPosition()
                 if(_conversionData.value.cursorPosition>minCursorPosition) {
                     val newExpression = _conversionData.value.expression.removeRange(
                         _conversionData.value.cursorPosition - 1..<_conversionData.value.cursorPosition
@@ -271,11 +279,7 @@ class ConverterViewModel(
             else -> {
                 if(button is TextButtonClass){
                     val prefix = _conversionData.value.expression.substring(0, _conversionData.value.cursorPosition)
-                    val extraString = if(button == TextButtonClass.DECIMAL_POINT && (prefix.isEmpty()||!prefix.last().isDigit())) {
-                        (TextButtonClass.ZERO.displayText?:TextButtonClass.ZERO.text)+(button.displayText?:button.text)
-                    }else{
-                        button.displayText?:button.text
-                    }
+                    val extraString = button.displayText?:button.text
                     val newExpression = prefix + extraString+
                             _conversionData.value.expression.substring(_conversionData.value.cursorPosition)
                     val newCursorPosition = _conversionData.value.cursorPosition+extraString.length

@@ -2,7 +2,6 @@ package hpl.apps.android.math.ui.screens.converter.components
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +21,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.SwapVerticalCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -67,16 +67,14 @@ fun ConverterDisplay(
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = modifier
+            .padding(dimensionResource(R.dimen.converter_display_field_padding))
     ) {
         Text(
             text = stringResource(state.dimension.id),
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
-                .padding(
-                    vertical = dimensionResource(R.dimen.heading_vert_padding),
-                    horizontal = dimensionResource(R.dimen.heading_horiz_padding)
-                )
+                .padding(vertical = dimensionResource(R.dimen.heading_vert_padding))
         )
         Box(
             contentAlignment = Alignment.Center,
@@ -86,16 +84,15 @@ fun ConverterDisplay(
         ) {
             val localContext = LocalContext.current
 
-            Column(modifier = Modifier.fillMaxSize()) {
+            Column(
+                verticalArrangement = Arrangement.SpaceBetween,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.fillMaxSize()
+            ) {
                 Column(
                     verticalArrangement = Arrangement.SpaceAround,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            width = dimensionResource(R.dimen.converter_display_field_border_width),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        .padding(dimensionResource(R.dimen.converter_display_field_padding))
                         .weight(1f)
                 ) {
                     UnitsList(
@@ -107,7 +104,6 @@ fun ConverterDisplay(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = dimensionResource(R.dimen.converter_input_field_padding))
                     ) {
                         val expression = localizer.getLocalizedExpression(state.expression, localizerData.expressionChanged)
                         val textFieldState = rememberTextFieldState()
@@ -125,13 +121,14 @@ fun ConverterDisplay(
                         }
                         InputField(
                             state = textFieldState,
+                            onValueChange = { value, cursorPosition -> viewModel.setCursorPosition(localizer.findCursorPositionInNonLocalizedExpression(value, cursorPosition)) },
                             cursorBlinking = if(viewModel.initialized) settings.cursorBlinking else null,
                             modifier = Modifier.weight(1f)
                         )
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
                         Text(
                             text = state.selectedUnit1.symbol,
-                            style = CalculatorTypography.inputSmall,
+                            style = CalculatorTypography.input,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -145,11 +142,6 @@ fun ConverterDisplay(
                     verticalArrangement = Arrangement.SpaceAround,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(
-                            width = dimensionResource(R.dimen.converter_display_field_border_width),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        .padding(dimensionResource(R.dimen.converter_display_field_padding))
                         .weight(1f)
                 ) {
                     UnitsList(
@@ -161,7 +153,6 @@ fun ConverterDisplay(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = dimensionResource(R.dimen.converter_input_field_padding))
                     ) {
                         val result = localizer.getLocalizedResult(state.result, localizerData.resultChanged)
                         Icon(
@@ -177,7 +168,7 @@ fun ConverterDisplay(
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
                         Text(
                             text = result,
-                            style = CalculatorTypography.inputSmall,
+                            style = CalculatorTypography.input,
                             maxLines = 1,
                             overflow = TextOverflow.MiddleEllipsis,
                             modifier = Modifier.weight(1f)
@@ -185,7 +176,7 @@ fun ConverterDisplay(
                         Spacer(modifier = Modifier.width(dimensionResource(R.dimen.converter_input_field_horiz_padding)))
                         Text(
                             text = state.selectedUnit2.symbol,
-                            style = CalculatorTypography.inputSmall,
+                            style = CalculatorTypography.input,
                             color = MaterialTheme.colorScheme.onSecondaryContainer,
                             textAlign = TextAlign.Center,
                             modifier = Modifier
@@ -196,6 +187,7 @@ fun ConverterDisplay(
                     }
                 }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface)
             Icon(
                 Icons.Filled.SwapVerticalCircle,
                 contentDescription = stringResource(R.string.swap),
